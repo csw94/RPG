@@ -42,6 +42,15 @@ FISH = {
                     "zone": 0.13, "speed": 1.7, "weight": 8,
                     "colors": ((120, 170, 220), (226, 240, 252), (70, 110, 170)),
                     "desc": "지느러미에 서리가 핀 고원의 송어."},
+    # night: bites only at night (gameplay/daytime.py).
+    "moon_eel": {"name": "달빛 뱀장어", "worlds": ("village", "field"), "price": 40, "night": True,
+                 "zone": 0.17, "speed": 1.5, "weight": 14,
+                 "colors": ((150, 160, 186), (226, 232, 246), (96, 104, 136)),
+                 "desc": "밤이 되면 물가로 올라오는 은빛 뱀장어."},
+    "lantern_loach": {"name": "등불 미꾸라지", "worlds": ("field_east", "field_north"), "price": 30, "night": True,
+                      "zone": 0.2, "speed": 1.35, "weight": 16,
+                      "colors": ((156, 120, 70), (252, 226, 130), (110, 84, 50)),
+                      "desc": "배에서 등불 같은 빛을 내는 밤의 물고기."},
 }
 
 BITE_WINDOW = 0.9          # seconds to strike once the float dips
@@ -51,13 +60,17 @@ CREEL_CAP = 99             # most of one kind the hero carries
 DIRECTIONS = {"up": (0, -1), "down": (0, 1), "left": (-1, 0), "right": (1, 0)}
 
 
-def fish_pool(world):
-    return [fish_id for fish_id, fish in FISH.items() if world in fish["worlds"]]
+def fish_pool(world, night=False):
+    """Fish that bite in ``world``; night-only fish join the pool at night."""
+    return [fish_id for fish_id, fish in FISH.items()
+            if world in fish["worlds"] and (night or not fish.get("night"))]
 
 
-def pick_fish(world, rng=random):
-    pool = fish_pool(world)
-    return rng.choices(pool, weights=[FISH[f]["weight"] for f in pool])[0]
+def pick_fish(world, rng=random, night=False, rain=False):
+    from gameplay.daytime import RAIN_RARE_WEIGHT
+    pool = fish_pool(world, night)
+    weights = [FISH[f]["weight"] * (RAIN_RARE_WEIGHT if rain and FISH[f]["weight"] < 15 else 1) for f in pool]
+    return rng.choices(pool, weights=weights)[0]
 
 
 def catch_chance(fish_id):
@@ -86,13 +99,13 @@ def spot_ahead(field):
 class FishingRound:
     """One cast. States: wait → bite → reel → caught / escaped."""
 
-    def __init__(self, fish, rng=random, zone_scale=1.0):
+    def __init__(self, fish, rng=random, zone_scale=1.0, wait_scale=1.0):
         info = FISH[fish]
         self.fish = fish
         self.state = "wait"
         self.reason = ""
         self.clock = 0.0
-        self.wait = rng.uniform(*WAIT_RANGE)
+        self.wait = rng.uniform(*WAIT_RANGE) * wait_scale  # rain: bites come sooner
         self.zone = min(0.5, info["zone"] * zone_scale)  # e.g. the master's float widens it
         self.speed = info["speed"]
         self.zone_center = rng.uniform(self.zone / 2, 1 - self.zone / 2)

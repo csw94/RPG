@@ -529,6 +529,7 @@ class VillageScene(FieldScene):
             veil = pygame.Surface((WIDTH, self.VIEW_HEIGHT), pygame.SRCALPHA)
             veil.fill((0, 0, 0, round(255 * self.intro.fade)))
             surface.blit(veil, (0, 0))
+        self._draw_sky(surface)
         self._draw_dialogue(surface)
         self._draw_hud(surface)
 

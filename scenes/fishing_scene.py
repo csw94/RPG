@@ -5,6 +5,7 @@ import random
 
 import pygame
 
+from gameplay import daytime
 from gameplay.fishing import BITE_WINDOW, FISH, FishingRound, pick_fish
 from scenes.base_scene import BaseScene
 from utils import ui
@@ -45,9 +46,19 @@ class FishingScene(BaseScene):
     def frozen(self):
         return self.field.world == "field_north"
 
+    @property
+    def night(self):
+        return daytime.is_night(self.field)
+
+    @property
+    def raining(self):
+        return daytime.is_raining(self.field)
+
     def cast(self):
-        self.round = FishingRound(pick_fish(self.field.world, self.rng), self.rng,
-                                  zone_scale=self.field.accessory_info.get("fishing_zone", 1.0))
+        fish = pick_fish(self.field.world, self.rng, night=self.night, rain=self.raining)
+        self.round = FishingRound(fish, self.rng,
+                                  zone_scale=self.field.accessory_info.get("fishing_zone", 1.0),
+                                  wait_scale=daytime.RAIN_WAIT if self.raining else 1.0)
         self.settled = False
         self.message = "찌를 던졌습니다... 찌가 움직이면 바로 스페이스!"
 
@@ -83,6 +94,7 @@ class FishingScene(BaseScene):
         if not self.round.finished or self.settled:
             return
         self.settled = True
+        daytime.advance(self.field, daytime.HOURS_PER_CAST)
         if self.contest:
             self._settle_contest()
             return
@@ -152,6 +164,10 @@ class FishingScene(BaseScene):
     def draw(self, surface):
         colors = self.game.colors
         sky, water, shore = PALETTES.get(self.field.world, PALETTES["field"])
+        dusk = {"day": 0.0, "evening": 0.3, "night": 0.62}[daytime.phase(self.field.hour)]
+        night_tint = (24, 28, 70) if dusk > 0.5 else (230, 120, 70)
+        sky, water, shore = (tuple(round(c + (t - c) * dusk) for c, t in zip(color, night_tint))
+                             for color in (sky, water, shore))
         width = surface.get_width()
         surface.fill(sky)
         far = tuple(max(0, c - 40) for c in shore) if not self.frozen else (176, 196, 214)
@@ -180,6 +196,14 @@ class FishingScene(BaseScene):
         hero_rect = hero.get_rect(midbottom=(170, WATERLINE + 46))
         surface.blit(hero, hero_rect)
         self._draw_line(surface, hero_rect)
+        if self.raining:  # rain (snow over the frozen lake) across the whole scene
+            for index in range(80):
+                x = (index * 97 + self.clock * (60 if self.frozen else 260)) % (width + 40) - 20
+                y = (index * 53 + self.clock * (90 if self.frozen else 520)) % 500
+                if self.frozen:
+                    pygame.draw.circle(surface, (245, 248, 255), (round(x), round(y)), 2)
+                else:
+                    pygame.draw.line(surface, (190, 210, 240), (x, y), (x - 4, y + 12), 1)
         self._draw_round(surface, colors)
         ui.frame(surface, pygame.Rect(20, 508, 620, 76), "parchment")
         surface.blit(self.game.font(18).render(self.message, True, ui.INK), (36, 522))

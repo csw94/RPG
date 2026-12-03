@@ -28,6 +28,10 @@ RECIPES = {
     "star_salmon_course": {"name": "별빛 연어 정찬", "fish": {"star_salmon": 1, "trout": 1}, "fee": 60,
                            "battles": 6, "bonus": {"attack": 8, "defense": 6, "evasion": 6},
                            "desc": "로사가 평생 한 번 만들어 본다는 요리."},
+    "moon_eel_grill": {"name": "달빛 장어구이", "fish": {"moon_eel": 1}, "fee": 30, "battles": 4,
+                       "bonus": {"attack": 5, "evasion": 5}, "desc": "밤에만 맛볼 수 있는 기름진 장어구이."},
+    "loach_soup": {"name": "등불 추어탕", "fish": {"lantern_loach": 2}, "fee": 25, "battles": 4,
+                   "bonus": {"attack": 2, "defense": 5}, "desc": "속이 따끈해지는 밤참 국물."},
     # Dishes from enemy ingredients: special effects instead of stat boosts.
     "jelly_pudding": {"name": "슬라임 젤리 푸딩", "fish": {}, "ingredients": {"slime_jelly": 2}, "fee": 10,
                       "battles": 4, "bonus": {}, "effects": {"victory_mp": 3},
@@ -139,7 +143,8 @@ def hints(field, recipe_id):
             lines.append(f"{name}: 구해 본 적 있음")
         elif bag == "fish_bag":
             places = " · ".join(FISHING_PLACES[world] for world in FISH[item]["worlds"])
-            lines.append(f"???: {places}에서 낚이는 물고기")
+            when = "밤에만 " if FISH[item].get("night") else ""
+            lines.append(f"???: {places}에서 {when}낚이는 물고기")
         else:
             droppers = " · ".join(ENEMIES[enemy]["name"] for enemy, (drop, _) in DROPS.items() if drop == item)
             lines.append(f"???: {droppers}이(가) 떨어뜨리는 재료")

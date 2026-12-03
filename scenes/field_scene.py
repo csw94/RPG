@@ -11,6 +11,7 @@ from utils import ui
 from gameplay.save_migration import LAYOUT_VERSION
 from utils.pixel_art import NPC_SIZE, hero_sprite, walk_frame, sprite, tile_noise, npc_sprite
 from gameplay.enemies import ENEMIES
+from gameplay import daytime
 from gameplay.equipment import ACCESSORIES, ARMORS, CONSUMABLES, WEAPONS
 from gameplay.difficulty import DIFFICULTIES, difficulty_of
 from gameplay.quests import QUESTS, kill_quests
@@ -89,6 +90,9 @@ class FieldScene(BaseScene):
         self.meal = ({"id": meal["id"], "battles": int(meal.get("battles", 0))}
                      if meal.get("id") in RECIPES and int(meal.get("battles", 0)) > 0 else None)
         self.recipes_cooked = {key for key in state.get("recipes_cooked", ()) if key in RECIPES}
+        self.hour = float(state.get("hour", daytime.START_HOUR)) % 24  # day / night (gameplay/daytime.py)
+        self.day = int(state.get("day", 1))
+        self.weather = state.get("weather", "clear") if state.get("weather") in daytime.WEATHERS else "clear"
         self.contest_best = int(state.get("contest_best", 0))  # Bram's fishing contest
         self.contest_wins = int(state.get("contest_wins", 0))
         # Recipes Rosa knows; older saves learn whatever their records already allow, silently.
@@ -383,6 +387,7 @@ class FieldScene(BaseScene):
                 "ingredients": dict(self.ingredients), "ingredient_log": sorted(self.ingredient_log),
                 "recipes_unlocked": sorted(self.recipes_unlocked),
                 "contest_best": self.contest_best, "contest_wins": self.contest_wins,
+                "hour": round(self.hour, 3), "day": self.day, "weather": self.weather,
                 "meal": dict(self.meal) if self.meal else None, "recipes_cooked": sorted(self.recipes_cooked),
                 "hp": self.hp, "max_hp": self.max_hp,
                 "mp": self.mp, "max_mp": self.max_mp, "level": self.level, "xp": self.xp,
@@ -442,6 +447,7 @@ class FieldScene(BaseScene):
             return
         self.gold -= price
         self.hp, self.mp = self.max_hp, self.max_mp
+        daytime.sleep_until_morning(self)
         self.sfx("heal")
         self.game.save_game()
         self.show_dialogue(["포근한 이불 속에서 푹 잠들었다...", "HP와 MP가 모두 회복되었다. (저장 완료)"])
@@ -1017,17 +1023,23 @@ class FieldScene(BaseScene):
             nx, ny = self.player["x"] + dx * distance, self.player["y"] + dy * distance
             moved = False
             # Axis-separated collision keeps movement smooth along walls and tree trunks.
+            before = (self.player["x"], self.player["y"])
             if not self._blocked(nx, self.player["y"]):
                 self.player["x"] = nx
                 moved = True
             if not self._blocked(self.player["x"], ny):
                 self.player["y"] = ny
                 moved = True
+            if moved and self.outdoors:  # walking outdoors moves the clock
+                walked = abs(self.player["x"] - before[0]) + abs(self.player["y"] - before[1])
+                daytime.advance(self, walked * daytime.HOURS_PER_TILE)
             if moved:
                 self.walk_clock += dt * 8
             else:
                 self.walk_clock = 0.0
             if moved and self.encounter_rate and random.random() < self.encounter_rate * dt:
+                if self.outdoors:
+                    daytime.after_battle(self)
                 self.game.start_battle(random.choice(self.enemy_pool))
         else:
             self.walk_clock = 0.0
@@ -1088,6 +1100,44 @@ class FieldScene(BaseScene):
                     surface.blit(sprite(self.field_decals()[position], (TILE_SIZE, TILE_SIZE)), rect)
 
     PLACE_NAMES = {"village": "오크밸리 광장", "village_north_shrine": "북쪽 별빛 제단", "field": "오크밸리 들판"}
+
+    @property
+    def outdoors(self):
+        return self.world in daytime.OUTDOORS
+
+    def _draw_sky(self, surface):
+        """Evening glow or night dark (with a little light around the hero), rain, and the clock."""
+        if not self.outdoors:
+            return
+        view = (WIDTH, self.VIEW_HEIGHT)
+        current = daytime.phase(self.hour)
+        if current != "day":
+            veil = pygame.Surface(view, pygame.SRCALPHA)
+            veil.fill((255, 140, 60, 46) if current == "evening" else (14, 20, 60, 130))
+            if current == "night":
+                camera_x, camera_y = self._camera()
+                center = (round((self.player["x"] + 0.5) * TILE_SIZE - camera_x),
+                          round((self.player["y"] + 0.3) * TILE_SIZE - camera_y))
+                for step in range(10):  # a soft lantern glow: lighter toward the hero
+                    pygame.draw.circle(veil, (14, 20, 60, 126 - step * 9), center, 120 - step * 9)
+            surface.blit(veil, (0, 0))
+        if daytime.is_raining(self):
+            snow = self.theme == "snow"
+            rain = pygame.Surface(view, pygame.SRCALPHA)
+            rain.fill((60, 70, 90, 30))
+            for index in range(70):
+                x = (index * 97 + self.portal_clock * (60 if snow else 260)) % (WIDTH + 40) - 20
+                y = (index * 53 + self.portal_clock * (90 if snow else 520)) % self.VIEW_HEIGHT
+                if snow:
+                    pygame.draw.circle(rain, (245, 248, 255, 210), (round(x), round(y)), 2)
+                else:
+                    pygame.draw.line(rain, (190, 210, 240, 150), (x, y), (x - 4, y + 12), 1)
+            surface.blit(rain, (0, 0))
+        note = self.game.font(13).render(daytime.label(self).replace("비", "눈" if self.theme == "snow" else "비"),
+                                         True, ui.INK)
+        pill = note.get_rect(topleft=(18, 12)).inflate(16, 8)
+        ui.frame(surface, pill, "parchment", border=3)
+        surface.blit(note, note.get_rect(center=pill.center))
 
     def hud_title(self):
         if self.route_data:
@@ -1215,5 +1265,6 @@ class FieldScene(BaseScene):
                 pygame.draw.circle(surface, (245, 205, 84), (sx + TILE_SIZE // 2, sy + TILE_SIZE // 2), 13, 2)
                 surface.blit(sprite("flower_yellow", (22, 22)), (sx + 5, sy + 5))
 
+        self._draw_sky(surface)
         self._draw_dialogue(surface)
         self._draw_hud(surface)

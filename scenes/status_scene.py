@@ -382,12 +382,17 @@ class StatusScene(BaseScene):
         from gameplay.fishing import FISH
         log, bag = getattr(self.field, "fish_log", {}), getattr(self.field, "fish_bag", {})
         return [{"id": fish_id, "caught": fish_id in log, "count": log.get(fish_id, 0),
-                 "carried": bag.get(fish_id, 0), **{k: fish[k] for k in ("name", "price", "desc")}}
+                 "carried": bag.get(fish_id, 0), "night": bool(fish.get("night")),
+                 **{k: fish[k] for k in ("name", "price", "desc")}}
                 for fish_id, fish in FISH.items()]
 
     @staticmethod
     def fishing_cells(count):
-        cols, width, height = 3, 236, 122
+        """3 columns while they fit in three rows, else 4 narrower columns."""
+        cols = 3 if count <= 9 else 4
+        width = (716 - (cols - 1) * 4) // cols
+        rows = -(-count // cols)
+        height = min(122, (388 - (rows - 1) * 4) // rows)
         return [pygame.Rect(46 + (i % cols) * (width + 4), 102 + (i // cols) * (height + 4), width, height)
                 for i in range(count)]
 
@@ -404,11 +409,17 @@ class StatusScene(BaseScene):
                            f"{sum(carried.values())}마리 ({sale_value(carried)}G)", (400, 82), 15, colors["cream"], True)
         for row, cell in zip(rows, self.fishing_cells(len(rows))):
             body = ui.frame(surface, cell, "parchment")
-            draw_fish(surface, (body.x + 46, body.y + 34), row["id"], 56, silhouette=not row["caught"])
-            self._ink(surface, row["name"] if row["caught"] else "???", (body.x + 92, body.y + 14), 16,
+            narrow = cell.width < 200
+            fish_size, text_x = (40, body.x + 70) if narrow else (56, body.x + 92)
+            draw_fish(surface, (body.x + (34 if narrow else 46), body.y + 30), row["id"], fish_size,
+                      silhouette=not row["caught"])
+            self._ink(surface, row["name"] if row["caught"] else "???", (text_x, body.y + 12), 15 if narrow else 16,
                       soft=not row["caught"])
+            if row["night"] and not row["caught"]:
+                self._ink(surface, "밤에만 낚임", (text_x, body.y + 34), 12, soft=True)
             if row["caught"]:
-                self._ink(surface, f"{row['price']}G · 낚음 {row['count']}", (body.x + 92, body.y + 38), 12, soft=True)
+                night = " · 밤" if row["night"] else ""
+                self._ink(surface, f"{row['price']}G · 낚음 {row['count']}{night}", (text_x, body.y + 34), 12, soft=True)
                 for line, text in enumerate(self._wrap(row["desc"], 12, body.width - 24)):
                     self._ink(surface, text, (body.x + 12, body.y + 66 + line * 18), 12, soft=True)
                 if row["carried"]:

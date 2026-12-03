@@ -1,11 +1,28 @@
-# HANDOVER — Chronicles of Pixel (v0.32.0)
+# HANDOVER — Chronicles of Pixel (v0.33.0)
 
 ## 현재 상태
-- **최신 릴리즈:** v0.32.0 (태그 `v0.32.0`)
-  - 릴리즈: https://github.com/csw94/RPG/releases/tag/v0.32.0 , https://github.com/csw94/Star/releases/tag/v0.32.0 (같은 로컬 빌드 `ChroniclesOfPixel.exe`를 `gh`로 두 곳에 올림)
+- **최신 릴리즈:** v0.33.0 (태그 `v0.33.0`)
+  - 릴리즈: https://github.com/csw94/RPG/releases/tag/v0.33.0 , https://github.com/csw94/Star/releases/tag/v0.33.0 (같은 로컬 빌드 `ChroniclesOfPixel.exe`를 `gh`로 두 곳에 올림)
   - 소스 저장소 `csw94/RPG`는 아직 공개(비공개 전환 보류). 배포용 공개 저장소 `csw94/Star`에는 README와 EXE 릴리즈만 있음. 절차는 CLAUDE.md 참고
   - 로컬 EXE `dist\ChroniclesOfPixel.exe`도 같은 태그로 빌드함
-- 테스트 505개 모두 통과: `.venv\Scripts\python.exe -m unittest discover -s tests`
+- 테스트 522개 모두 통과: `.venv\Scripts\python.exe -m unittest discover -s tests`
+
+## 낮·밤과 날씨 (v0.33.0)
+- 설계: 설계안 C(걸음·전투 기준으로 시간이 흐름) + 영향 범위 "연출 + 가벼운 효과"(사용자 선택). 적·전투는 변화 없음
+- 규칙: `gameplay/daytime.py`
+  - 상태: `field.hour`(0~24 실수), `field.day`, `field.weather`("clear"/"rain"). 저장됨, 새 여정에는 안 넘어감(CARRIED에 없음)
+  - 바깥(`OUTDOORS`: village, field, 4개 필드 길)에서만 흐름. 걸은 타일 × `HOURS_PER_TILE`(0.02), 필드 조우 전투 `HOURS_PER_BATTLE`(0.3), 낚시 한 번 `HOURS_PER_CAST`(0.15)
+  - 하루 ≈ 걷기 3분 반 + 전투 20번, 실제 플레이 약 12분. 밤(20~6시)은 약 5분
+  - 구간 `phase`: 낮 6~17, 저녁 17~20, 밤 20~6. 자정을 넘을 때마다 `day` +1, 날씨 새로 뽑음(비 35%)
+  - 여관 휴식 `rest_at_inn` → `sleep_until_morning`: 다음 날 7시(이미 자정을 넘겼으면 그날 7시)
+- 효과: 밤 전용 물고기 `FISH[...]["night"]`(달빛 뱀장어 village/field, 등불 미꾸라지 field_east/field_north) + 요리 `moon_eel_grill`, `loach_soup`. `fish_pool(world, night)`, `pick_fish(..., night, rain)`
+  - 비: 입질 대기 ×`RAIN_WAIT`(0.6), 희귀어(weight < 15) 가중치 ×`RAIN_RARE_WEIGHT`(1.6)
+  - 레시피 힌트에 "밤에만 낚이는 물고기"
+  - 낚시 대회 라이벌 점수는 여전히 낮 연못 기준(`pick_fish(POND)` 기본값)
+- 화면: `FieldScene._draw_sky`(필드·마을 공통). 저녁 주황 막, 밤 어둠 + 주인공 주변 부드러운 빛, 비(서리 고원은 눈) 입자, 왼쪽 위 시계 알약. 낚시 화면도 하늘·물 색이 시간에 따라 어두워지고 비/눈이 내림
+- 레이아웃: 낚시 도감은 10종 이상이면 4열(`fishing_cells`), 주방 목록 `ROW_PITCH` 34
+- 업적 "물고기 박사"(모든 물고기)는 이제 밤 물고기 2종까지 필요(이미 받은 세이브는 유지)
+- 테스트: `test_daytime`
 
 ## 낚시 대회 (v0.31.0)
 - 설계: 설계안 C(라이벌 순위, 사용자 선택). 규칙은 `gameplay/contest.py`
@@ -377,6 +394,7 @@
   - 2회차는 너무 쉬웠음. 그래서 `CYCLE_STEP`을 적 HP +160%, 받는 피해 +60%로 올림. 이제 2회차 최종 보스 승률은 약 75%
 
 ## 릴리즈 기록
+- **v0.33.0:** 낮·밤과 날씨(걷기·전투·낚시로 시간이 흐름, 여관에서 아침까지), 밤 전용 물고기 2종과 요리 2종, 비 오는 날 입질 증가
 - **v0.32.0:** 낚시 대회 중 실시간 순위판(라이벌도 한 번씩 던지고 점수·방금 낚은 물고기 표시)
 - **v0.31.0:** 브람의 낚시 대회(참가비 20G, 5번 던져 라이벌 3명과 순위 경쟁, 등수별 상품·첫 우승 보너스), 업적 연못의 챔피언
 - **v0.30.0:** 연못가 낚시꾼 브람의 연속 부탁 3개(붕어·금빛 잉어 건네기, 물고기 6종), 보상 장신구 명인의 찌(낚시 초록 칸 +40%)

@@ -7,7 +7,7 @@ from scenes.base_scene import BaseScene
 from utils import ui
 from utils.fish_art import draw_fish, draw_ingredient
 
-ROW_PITCH = 40
+ROW_PITCH = 34  # 12 rows (rest + 11 fish dishes) above the message box
 TABS = (("fish", "생선 요리"), ("ingredient", "재료 요리"))
 
 
@@ -115,8 +115,8 @@ class CookingScene(BaseScene):
             label = self.row_label(row)
             soft = row != "rest" and not can_cook(field, row)[0]
             mark = "★" if row in field.recipes_cooked else ""
-            surface.blit(self.game.font(15).render(label, True, ui.INK_SOFT if soft else ui.INK),
-                         (body.x + 12, body.y + 8))
+            text = self.game.font(15).render(label, True, ui.INK_SOFT if soft else ui.INK)
+            surface.blit(text, text.get_rect(midleft=(body.x + 12, body.centery)))
             if mark:
                 star = self.game.font(15).render(mark, True, (200, 150, 40))
                 surface.blit(star, star.get_rect(midright=(body.right - 10, body.centery)))
