@@ -1,11 +1,22 @@
-# HANDOVER — Chronicles of Pixel (v0.33.0)
+# HANDOVER — Chronicles of Pixel (v0.34.0)
 
 ## 현재 상태
-- **최신 릴리즈:** v0.33.0 (태그 `v0.33.0`)
-  - 릴리즈: https://github.com/csw94/RPG/releases/tag/v0.33.0 , https://github.com/csw94/Star/releases/tag/v0.33.0 (같은 로컬 빌드 `ChroniclesOfPixel.exe`를 `gh`로 두 곳에 올림)
+- **최신 릴리즈:** v0.34.0 (태그 `v0.34.0`)
+  - 릴리즈: https://github.com/csw94/RPG/releases/tag/v0.34.0 , https://github.com/csw94/Star/releases/tag/v0.34.0 (같은 로컬 빌드 `ChroniclesOfPixel.exe`를 `gh`로 두 곳에 올림)
   - 소스 저장소 `csw94/RPG`는 아직 공개(비공개 전환 보류). 배포용 공개 저장소 `csw94/Star`에는 README와 EXE 릴리즈만 있음. 절차는 CLAUDE.md 참고
   - 로컬 EXE `dist\ChroniclesOfPixel.exe`도 같은 태그로 빌드함
-- 테스트 526개 모두 통과: `.venv\Scripts\python.exe -m unittest discover -s tests`
+- 테스트 537개 모두 통과: `.venv\Scripts\python.exe -m unittest discover -s tests`
+
+## 마을 주민 일과 (v0.34.0)
+- 사용자가 "알아서 진행"을 맡김 → 낮·밤을 마을 생활에 잇는 작은 범위로 정함
+- 밤(`daytime.is_night`, 20~6시)
+  - 문 닫음: `daytime.CLOSED_AT_NIGHT`(대장간·도서관·물약 상점). 문 앞에서 SPACE → "문이 잠겨 있다" 안내. 여관은 항상 열림
+  - 로건: 노점에서 사라지고(`draw`의 people), 말을 걸면 팻말 안내(상점·생선 판매 불가)
+  - 토미: `_residents()`에서 빠짐. `update`가 매 프레임 `solid_npcs`에서 토미 위치를 넣고 뺌(보이지 않는데 막히는 일 없음)
+  - 브람: 보고할 부탁이 없으면 `night_lines`(밤 물고기 힌트) 후 `angler_contest` 액션으로 대회 제안. 부탁 보고는 밤에도 그대로
+  - 광장 주민: 늑대 부탁을 끝낸 뒤 밤에는 `VILLAGER_NIGHT` 대사
+- 막힘 방지: 이야기·부탁 보고는 시간 제한 없음. 밤에 상점이 필요하면 여관에서 자면 아침 7시
+- 테스트: `test_village_schedule`
 
 ## 정리·점검 (2026-12-03, 게임 동작 변화 없음 → 릴리즈 안 함)
 - 정리: `gameplay/equipment.py`의 중복 `CONSUMABLES` 블록 삭제, 쓰지 않는 import 10개 삭제(base_scene, house_scene, balance_sim, audio, 테스트 3개)
@@ -404,6 +415,7 @@
     - 이 수치는 지역당 4전투 기준(`balance_sim.py 4 --plus`). 기본값 5전투로 재면 100%. 2026-12-03 재측정: 4전투 82%, 3전투 28%
 
 ## 릴리즈 기록
+- **v0.34.0:** 마을 주민 일과(밤에는 로건 노점·대장간·도서관·물약 상점이 닫히고 여관만 엶, 토미 귀가, 브람·주민 밤 대사)
 - **v0.33.0:** 낮·밤과 날씨(걷기·전투·낚시로 시간이 흐름, 여관에서 아침까지), 밤 전용 물고기 2종과 요리 2종, 비 오는 날 입질 증가
 - **v0.32.0:** 낚시 대회 중 실시간 순위판(라이벌도 한 번씩 던지고 점수·방금 낚은 물고기 표시)
 - **v0.31.0:** 브람의 낚시 대회(참가비 20G, 5번 던져 라이벌 3명과 순위 경쟁, 등수별 상품·첫 우승 보너스), 업적 연못의 챔피언

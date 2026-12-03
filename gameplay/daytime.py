@@ -18,6 +18,10 @@ RAIN_RARE_WEIGHT = 1.6    # rain: rare fish (weight < 15) bite this much more of
 
 OUTDOORS = {"village", "field", "field_east", "field_west", "field_south", "field_north"}
 
+# The village keeps hours: these doors are locked at night (Rosa's inn never closes),
+# Logan packs up his stall and Tomi goes home.
+CLOSED_AT_NIGHT = {"village_smithy", "village_library", "village_apothecary"}
+
 PHASE_NAMES = {"day": "낮", "evening": "저녁", "night": "밤"}
 WEATHER_NAMES = {"clear": "맑음", "rain": "비"}
 
@@ -32,6 +36,10 @@ def phase(hour):
 
 def is_night(field):
     return phase(field.hour) == "night"
+
+
+def shops_open(field):
+    return not is_night(field)
 
 
 def is_raining(field):

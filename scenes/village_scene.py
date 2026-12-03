@@ -4,6 +4,7 @@ import math
 
 import pygame
 from scenes.field_scene import FieldScene
+from gameplay import daytime
 from gameplay.intro import DOOR_LINES, LEAD_MESSAGE, LINES as INTRO_LINES, ChiefCallIntro
 from gameplay.world_data import FIELD_ROUTES, SHRINES
 from settings import TILE_SIZE, WIDTH
@@ -67,8 +68,12 @@ class VillageScene(FieldScene):
                            "도서관 할머니가 그러는데, 적마다 약한 속성이 있대요!"]},
         "angler": {"pos": (8, 17), "sprite": "angler",
                    "lines": ["낚시꾼 브람: 오늘은 물이 맑구먼. 찌가 흔들리면 망설이지 말고 낚아채게!",
-                             "명인의 찌를 단 자네라면 별빛 연어도 문제없을 걸세."]},
+                             "명인의 찌를 단 자네라면 별빛 연어도 문제없을 걸세."],
+                   "night_lines": ["낚시꾼 브람: 쉿... 밤이 깊으면 달빛 뱀장어가 물가로 올라온다네.",
+                                   "숲길 연못이나 서리 고원에선 등불 미꾸라지가 빛을 낸다지. 밤낚시도 해 보게!"]},
     }
+    VILLAGER_NIGHT = ["광장 주민: 밤엔 가게가 다 문을 닫아요. 여관 로사네만 밤새 불이 켜져 있죠.",
+                      "여관에서 하룻밤 자고 나면 아침이에요. 낚시꾼 브람 할아버지는 밤에도 연못가에 계시고요."]
     QUEST_HOUSE_DOOR = house_plot("herb_cottage")[1]
     KNIGHT_HOUSE_DOOR = house_plot("knight_quarters")[1]
     # Solid footprint of each plaza building (x, y, w, h); a 3-4 tile alley runs between them.
@@ -148,6 +153,11 @@ class VillageScene(FieldScene):
             self.message = LEAD_MESSAGE if flags["intro_seen"] else ""
 
     def update(self, dt):
+        tomi = self.RESIDENTS["tomi"]["pos"]  # Tomi only blocks the way while he is out
+        if "tomi" in self._residents():
+            self.solid_npcs.add(tomi)
+        else:
+            self.solid_npcs.discard(tomi)
         if self.intro:
             if self.intro.update(dt) == "talk":
                 self._start_intro_talk()
@@ -166,6 +176,8 @@ class VillageScene(FieldScene):
     def dialogue_done(self, action):
         if action == "logan_fish":
             self._offer_fish_sale()
+        elif action == "angler_contest":
+            self._offer_contest()
         elif action == "intro_lead" and self.intro:
             self.intro.finish_talk()
             self.quest_flags["intro_seen"] = 1
@@ -191,10 +203,18 @@ class VillageScene(FieldScene):
         elif near(self.KNIGHT_HOUSE_DOOR):
             self.game.enter_world("village_house_2", (12, 12))
         elif near(self.LOGAN, 1.4):
-            self._interact_logan()
+            if daytime.shops_open(self):
+                self._interact_logan()
+            else:
+                self.show_dialogue(["로건의 노점이 비어 있다. 팻말이 걸려 있다: 「해가 뜨면 다시 엽니다 - 로건」",
+                                    "(여관 「졸린 곰」에서 하룻밤 묵으면 아침이 됩니다)"])
         elif any(near(place["door"], 1.2) for place in self.DISTRICT.values()):
             place = min(self.DISTRICT.values(), key=lambda p: (p["door"][0] - x) ** 2 + (p["door"][1] - y) ** 2)
-            self.game.enter_world(place["world"], (12, 12))
+            if place["world"] in daytime.CLOSED_AT_NIGHT and not daytime.shops_open(self):
+                self.show_dialogue([f"{place['title']}: 문이 잠겨 있다. 아침에 다시 오자.",
+                                    "(여관 「졸린 곰」은 밤에도 열려 있습니다)"])
+            else:
+                self.game.enter_world(place["world"], (12, 12))
         elif any(near(resident["pos"], 1.2) for resident in self._residents().values()):
             residents = self._residents()
             name = min(residents, key=lambda key: (residents[key]["pos"][0] - x) ** 2
@@ -233,6 +253,8 @@ class VillageScene(FieldScene):
         elif near(self.VILLAGER):
             if self.sub_quests["sq_wolf_hunt"]["status"] != "COMPLETED":
                 self._offer_sidequest("sq_wolf_hunt")
+            elif daytime.is_night(self):
+                self.show_dialogue(self.VILLAGER_NIGHT)
             elif self.quest_flags["final_boss"]:
                 self.show_dialogue(["광장 주민: 수호 기사님! 아이들이 모두 기사님 흉내를 내며 놀아요."])
             else:
@@ -250,6 +272,8 @@ class VillageScene(FieldScene):
         contest_open = self.sub_quests[ANGLER_CHAIN[0]]["status"] == "COMPLETED"
         if pending and (self.quest_due(pending) or not contest_open):
             self._offer_sidequest(pending)
+        elif daytime.is_night(self):  # a word about night fishing, then the contest
+            self.show_dialogue(self.RESIDENTS["angler"]["night_lines"], action="angler_contest")
         else:
             self._offer_contest()
 
@@ -277,7 +301,7 @@ class VillageScene(FieldScene):
 
     def _residents(self):
         """Residents at their usual spots; Tomi is away while the opening has him at the chief's."""
-        if self.intro:
+        if self.intro or daytime.is_night(self):  # at night Tomi has gone home to bed
             return {key: r for key, r in self.RESIDENTS.items() if key != "tomi"}
         return self.RESIDENTS
 
@@ -500,7 +524,9 @@ class VillageScene(FieldScene):
         cam_x, cam_y = (round(v) for v in self._camera())
         surface.fill((0, 0, 0), (0, 0, WIDTH, self.VIEW_HEIGHT))
         surface.blit(self._static, (0, 0), pygame.Rect(cam_x, cam_y, WIDTH, self.VIEW_HEIGHT))
-        people = [(self.VILLAGER, "townsfolk"), (self.LOGAN, "shopkeeper")]
+        people = [(self.VILLAGER, "townsfolk")]
+        if daytime.shops_open(self):  # Logan packs up at night
+            people.append((self.LOGAN, "shopkeeper"))
         people += [(resident["pos"], resident["sprite"]) for resident in self._residents().values()]
         if self.intro:
             people.append((self.intro.tomi, "child"))
