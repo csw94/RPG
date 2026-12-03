@@ -57,6 +57,16 @@ RECIPES = {
     "frost_sorbet": {"name": "서리 결정 빙수", "fish": {}, "ingredients": {"frost_crystal": 2}, "fee": 30,
                      "battles": 5, "bonus": {}, "effects": {"immune": "stun", "victory_mp": 3},
                      "desc": "머리가 띵할 만큼 차가워서 얼어붙지 않는다."},
+    # Garden dishes: crops from Mira's garden (gameplay/garden.py).
+    "turnip_pickle": {"name": "순무 물김치", "fish": {}, "crops": {"turnip": 3}, "fee": 10,
+                      "battles": 4, "bonus": {"defense": 4}, "effects": {"start_heal": 15},
+                      "desc": "시원한 국물이 속을 든든하게 채운다."},
+    "carrot_soup": {"name": "당근 포타주", "fish": {}, "crops": {"carrot": 2}, "fee": 15,
+                    "battles": 4, "bonus": {"evasion": 6}, "effects": {"victory_mp": 3},
+                    "desc": "부드럽고 달콤해서 몸이 가벼워진다."},
+    "berry_tart": {"name": "별딸기 타르트", "fish": {}, "crops": {"star_berry": 2}, "fee": 30,
+                   "battles": 6, "bonus": {"attack": 6, "defense": 4, "evasion": 4}, "effects": {},
+                   "desc": "별 모양 씨가 반짝이는 미라의 자랑. 온몸에 힘이 넘친다."},
 }
 
 STAT_NAMES = {"attack": "공격력", "defense": "방어력", "evasion": "회피"}
@@ -96,6 +106,9 @@ def needs(recipe):
     rows = [("fish_bag", fish, count, FISH[fish]["name"]) for fish, count in recipe["fish"].items()]
     rows += [("ingredients", item, count, INGREDIENTS[item]["name"])
              for item, count in recipe.get("ingredients", {}).items()]
+    if recipe.get("crops"):
+        from gameplay.garden import CROPS
+        rows += [("crop_bag", crop, count, CROPS[crop]["name"]) for crop, count in recipe["crops"].items()]
     return rows
 
 
@@ -110,7 +123,8 @@ FISHING_PLACES = {"village": "마을 연못", "field": "첫 들판의 호수와 
 def known_items(field):
     """Every fish and ingredient the hero has ever had (records plus what is in the bag now)."""
     return (set(getattr(field, "fish_log", {})) | set(getattr(field, "fish_bag", {}))
-            | set(getattr(field, "ingredient_log", ())) | set(getattr(field, "ingredients", {})))
+            | set(getattr(field, "ingredient_log", ())) | set(getattr(field, "ingredients", {}))
+            | set(getattr(field, "crop_log", {})) | set(getattr(field, "crop_bag", {})))
 
 
 def is_unlocked(field, recipe_id):
@@ -141,6 +155,8 @@ def hints(field, recipe_id):
     for bag, item, _, name in needs(RECIPES[recipe_id]):
         if item in known:
             lines.append(f"{name}: 구해 본 적 있음")
+        elif bag == "crop_bag":
+            lines.append("???: 미라네 물약 상점 옆 텃밭에서 기르는 작물")
         elif bag == "fish_bag":
             places = " · ".join(FISHING_PLACES[world] for world in FISH[item]["worlds"])
             when = "밤에만 " if FISH[item].get("night") else ""

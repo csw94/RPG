@@ -10,15 +10,19 @@ from utils import dish_art, ui
 from utils.fish_art import draw_fish, draw_ingredient
 
 ROW_PITCH = 34  # 12 rows (rest + 11 fish dishes) above the message box
-TABS = (("fish", "생선 요리"), ("ingredient", "재료 요리"))
+TABS = (("fish", "생선 요리"), ("ingredient", "재료 요리"), ("garden", "텃밭 요리"))
 # The cooking show after an order: ingredients drop in, the pot boils, a puff of steam, the dish.
 DROP_END, POOF_AT, REVEAL_AT, COOK_TIME = 0.9, 1.9, 2.2, 4.2
 SHOW = pygame.Rect(170, 70, 460, 400)
 
 
+def recipe_tab(recipe):
+    return "garden" if recipe.get("crops") else "ingredient" if recipe.get("ingredients") else "fish"
+
+
 def tab_recipes(tab):
-    """Fish dishes boost stats; dishes from enemy ingredients have special effects."""
-    return [rid for rid, r in RECIPES.items() if bool(r.get("ingredients")) == (tab == "ingredient")]
+    """Fish dishes boost stats; enemy-ingredient dishes have special effects; garden dishes use crops."""
+    return [rid for rid, r in RECIPES.items() if recipe_tab(r) == tab]
 
 
 class CookingScene(BaseScene):
@@ -46,7 +50,7 @@ class CookingScene(BaseScene):
                     self.index = (self.index + step) % len(self.rows)
                     self.sfx("cursor")
                 elif event.key in (pygame.K_LEFT, pygame.K_a, pygame.K_RIGHT, pygame.K_d):
-                    self._switch_tab()
+                    self._switch_tab(-1 if event.key in (pygame.K_LEFT, pygame.K_a) else 1)
                 elif event.key in (pygame.K_RETURN, pygame.K_SPACE, pygame.K_z):
                     self._choose()
             elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
@@ -54,7 +58,7 @@ class CookingScene(BaseScene):
                     self._close()
                 for (tab, _), rect in zip(TABS, self.tab_rects()):
                     if rect.collidepoint(event.pos) and tab != self.tab:
-                        self._switch_tab()
+                        self._switch_tab(to=tab)
                         break
                 for index, rect in enumerate(self.row_rects()):
                     if rect.collidepoint(event.pos):
@@ -81,8 +85,9 @@ class CookingScene(BaseScene):
             return f"하룻밤 묵기  ·  {self.field.inn_price()}G"
         return RECIPES[row]["name"] if is_unlocked(self.field, row) else "???"
 
-    def _switch_tab(self):
-        self.tab = "ingredient" if self.tab == "fish" else "fish"
+    def _switch_tab(self, step=1, to=None):
+        names = [tab for tab, _ in TABS]
+        self.tab = to or names[(names.index(self.tab) + step) % len(names)]
         self.rows = ["rest", *tab_recipes(self.tab)]
         self.index = min(self.index, len(self.rows) - 1)
         self.sfx("cursor")
@@ -120,7 +125,7 @@ class CookingScene(BaseScene):
     # --- layout -----------------------------------------------------------------------
     @staticmethod
     def tab_rects():
-        return [pygame.Rect(44 + index * 152, 72, 146, 30) for index in range(len(TABS))]
+        return [pygame.Rect(44 + index * 102, 72, 98, 30) for index in range(len(TABS))]
 
     def row_rects(self):
         return [pygame.Rect(44, 110 + index * ROW_PITCH, 300, ROW_PITCH - 4) for index in range(len(self.rows))]
@@ -137,8 +142,9 @@ class CookingScene(BaseScene):
         self.text(surface, "여관 「졸린 곰」 · 로사의 부엌", (230, 42), 24, colors["gold"], True)
         gold = self.text(surface, f"{field.gold} G", (700, 42), 18, colors["cream"], True)
         known = sum(is_unlocked(field, rid) for rid in RECIPES)
-        self.text(surface, f"아는 레시피 {known}/{len(RECIPES)} · 생선 {sum(field.fish_bag.values())} · "
-                           f"재료 {sum(field.ingredients.values())}", (590, 87), 14, colors["cream"], True)
+        self.text(surface, f"레시피 {known}/{len(RECIPES)} · 생선 {sum(field.fish_bag.values())} · "
+                           f"재료 {sum(field.ingredients.values())} · 작물 {sum(field.crop_bag.values())}",
+                  (608, 87), 13, colors["cream"], True)
         for (tab, label), rect in zip(TABS, self.tab_rects()):
             self.button(surface, rect, label, tab == self.tab, 15)
         ui.coin(surface, (gold.left - 14, gold.centery))
@@ -155,7 +161,7 @@ class CookingScene(BaseScene):
         self._draw_detail(surface)
         ui.frame(surface, pygame.Rect(20, 532, 590, 52), "parchment")
         surface.blit(self.game.font(15).render(self.message, True, ui.INK), (34, 540))
-        surface.blit(self.game.font(12).render("↑↓ 고르기 · ←→ 생선/재료 요리 · Enter 주문 · ESC 나가기 · ★ 먹어 본 요리", True,
+        surface.blit(self.game.font(12).render("↑↓ 고르기 · ←→ 요리 종류 · Enter 주문 · ESC 나가기 · ★ 먹어 본 요리", True,
                                                ui.INK_SOFT), (34, 563))
         self.button(surface, self.close_rect(), "나가기", False, 17)
         if self.show is not None:
@@ -196,6 +202,10 @@ class CookingScene(BaseScene):
                 if bag == "fish_bag":
                     known = item in field.fish_log
                     draw_fish(surface, (x + 26, top + 16), item, 40, silhouette=not known)
+                elif bag == "crop_bag":
+                    from utils.garden_art import draw_crop
+                    known = item in field.crop_log or item in field.crop_bag
+                    draw_crop(surface, (x + 26, top + 16), item, 34, silhouette=not known)
                 else:
                     known = True
                     draw_ingredient(surface, (x + 26, top + 16), item, 32)
@@ -260,6 +270,9 @@ class CookingScene(BaseScene):
                 y = panel.y + 70 + (mouth[1] - panel.y - 70) * k - 90 * k * (1 - k)
                 if bag == "fish_bag":
                     draw_fish(surface, (round(x), round(y)), item, 46, facing=1 if index % 2 == 0 else -1)
+                elif bag == "crop_bag":
+                    from utils.garden_art import draw_crop
+                    draw_crop(surface, (round(x), round(y)), item, 40)
                 else:
                     draw_ingredient(surface, (round(x), round(y)), item, 36)
             if t >= POOF_AT:  # a big puff of steam

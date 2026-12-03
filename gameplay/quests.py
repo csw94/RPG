@@ -114,6 +114,32 @@ QUESTS = {
                  "내 평생의 보물, 명인의 찌를 주지. 달면 입질이 훨씬 잘 보일 걸세. (가방에서 장착)"],
         "reward": {"gold": 100, "accessory": "master_float"},
     },
+    # Mira of the apothecary lends the garden beside her shop (GARDEN_CHAIN, gameplay/garden.py).
+    # "crop": hand in that many from the crop basket; "crop_show"/"stars": show one of that quality.
+    "sq_garden_turnip": {
+        "name": "첫 수확", "target": 3, "kill": None, "crop": "turnip",
+        "offer": ["약사 미라: 가게 옆 텃밭 보셨어요? 저 혼자 돌보기엔 너무 넓어서요.",
+                  "빈 칸에 씨앗을 심고 하루 한 번 물을 주면 돼요. 순무 3개만 길러다 주실래요?"],
+        "done": ["약사 미라: 와, 정말 길러 오셨네요! 이걸로 해독 물약을 달일 수 있겠어요.",
+                 "고마워요. 사례금이랑 회복약 받으세요."],
+        "reward": {"gold": 40, "potions": 2},
+    },
+    "sq_garden_carrot": {
+        "name": "정성 가득 당근", "target": 1, "kill": None, "crop_show": "carrot", "stars": 3,
+        "offer": ["약사 미라: 당근은 이틀 동안 하루도 거르지 않고 물을 줘야 제맛이 나요.",
+                  "별 세 개짜리 당근을 길러서 보여 주세요. 비 오는 날은 하늘이 대신 물을 줘요!"],
+        "done": ["약사 미라: 빛깔 좀 봐! 이 정도면 시장에 내놔도 1등이에요.",
+                 "약속한 사례예요. 고급 회복약도 하나 챙겨 가세요."],
+        "reward": {"gold": 100, "high_potions": 1},
+    },
+    "sq_garden_berry": {
+        "name": "별빛 딸기", "target": 1, "kill": None, "crop_show": "star_berry", "stars": 3,
+        "offer": ["약사 미라: 마지막 부탁이에요. 별딸기는 사흘 내내 돌봐야 해서 정말 어려워요.",
+                  "별 세 개짜리 별딸기를 보면... 제 보물을 드릴게요."],
+        "done": ["약사 미라: 씨앗마다 별이 반짝여요...! 당신은 진짜 텃밭 명인이에요.",
+                 "할머니께 물려받은 초록 손 장갑이에요. 끼면 수확이 하나씩 늘어난답니다. (가방에서 장착)"],
+        "reward": {"gold": 120, "accessory": "green_thumb"},
+    },
     "sq_tomi": {
         "name": "토미의 모험", "target": 3, "kill": "mushroom",
         "offer": ["꼬마 토미: 형아(누나)! 동쪽 숲에 독버섯 요정이 나와서 친구들이 못 놀러 가요.",
@@ -125,6 +151,7 @@ QUESTS = {
 
 
 ANGLER_CHAIN = ("sq_angler_crucian", "sq_angler_carp", "sq_angler_master")
+GARDEN_CHAIN = ("sq_garden_turnip", "sq_garden_carrot", "sq_garden_berry")
 
 
 def kill_quests():

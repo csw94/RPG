@@ -15,11 +15,12 @@ STYLE = {
     "star_salmon_course": "feast", "moon_eel_grill": "grill", "loach_soup": "soup", "jelly_pudding": "dessert",
     "wolf_stew": "stew", "mushroom_soup": "soup", "spiced_fish_rice": "rice", "bat_wing_crisps": "fried",
     "scorpion_skewers": "skewer", "pepper_stew": "stew", "frost_sorbet": "dessert",
+    "turnip_pickle": "soup", "carrot_soup": "soup", "berry_tart": "dessert",
 }
 SAUCE = {  # broth colours for bowls
     "crucian_stew": (140, 80, 40), "catfish_soup": (204, 74, 44), "loach_soup": (196, 146, 74),
     "mushroom_soup": (238, 224, 192), "wolf_stew": (150, 92, 52), "pepper_stew": (214, 62, 34),
-    "spiced_fish_rice": (240, 214, 150),
+    "spiced_fish_rice": (240, 214, 150), "turnip_pickle": (236, 196, 196), "carrot_soup": (240, 150, 60),
 }
 GARNISH = {"herb_bass": "herbs", "star_salmon_course": "stars", "golden_carp_feast": "gold",
            "frost_trout_steak": "frost", "frost_sorbet": "frost", "moon_eel_grill": "glaze"}
@@ -38,6 +39,9 @@ def mix(a, b, t):
 def _main_colors(recipe_id):
     """(main, light, dark) colours of the dish's first ingredient or fish."""
     recipe = RECIPES[recipe_id]
+    if recipe.get("crops"):
+        from gameplay.garden import CROPS
+        return CROPS[next(iter(recipe["crops"]))]["colors"]
     if recipe.get("ingredients"):
         from gameplay.ingredients import INGREDIENTS
         return INGREDIENTS[next(iter(recipe["ingredients"]))]["colors"]
@@ -139,7 +143,18 @@ def draw_dish(surface, center, recipe_id, size=90, clock=0.0):
         _steam(surface, cx, rim.top - 4, size, clock)
     elif kind == "dessert":
         _plate(surface, cx, cy, round(size * 0.8))
-        if recipe_id == "frost_sorbet":
+        if recipe_id == "berry_tart":
+            crust = pygame.Rect(0, 0, size * 3 // 5, size // 4)
+            crust.midbottom = (cx, cy + size // 8)
+            pygame.draw.rect(surface, OUTLINE, crust.inflate(4, 4), border_radius=6)
+            pygame.draw.rect(surface, (222, 170, 100), crust, border_radius=5)
+            pygame.draw.ellipse(surface, (250, 236, 220), (crust.x + 3, crust.y - 4, crust.width - 6, 10))
+            for index in range(5):
+                bx = crust.x + 8 + index * (crust.width - 16) // 4
+                pygame.draw.circle(surface, OUTLINE, (bx, crust.y - 2), max(4, size // 14) + 1)
+                pygame.draw.circle(surface, main, (bx, crust.y - 2), max(4, size // 14))
+                pygame.draw.circle(surface, (255, 230, 120), (bx, crust.y - 3), 1)
+        elif recipe_id == "frost_sorbet":
             cup = [(cx - size // 4, cy - size // 8), (cx + size // 4, cy - size // 8), (cx + size // 8, cy + size // 6),
                    (cx - size // 8, cy + size // 6)]
             pygame.draw.polygon(surface, (210, 236, 250), cup)

@@ -4,7 +4,7 @@ import math
 
 import pygame
 from scenes.field_scene import FieldScene
-from gameplay import daytime
+from gameplay import daytime, garden
 from gameplay.intro import DOOR_LINES, LEAD_MESSAGE, LINES as INTRO_LINES, ChiefCallIntro
 from gameplay.world_data import FIELD_ROUTES, SHRINES
 from settings import TILE_SIZE, WIDTH
@@ -196,8 +196,11 @@ class VillageScene(FieldScene):
     def _interact(self):
         x, y = self.player["x"], self.player["y"]
         near = lambda target, radius=1.0: (x - target[0]) ** 2 + (y - target[1]) ** 2 <= radius ** 2
+        plot = garden.plot_ahead(self)
         if self.intro and near(self.intro.tomi, 1.2):
             self.show_dialogue(DOOR_LINES)
+        elif plot is not None:
+            self._interact_plot(plot)
         elif near(self.QUEST_HOUSE_DOOR):
             self.game.enter_world("village_house_1", (12, 12))
         elif near(self.KNIGHT_HOUSE_DOOR):
@@ -265,6 +268,22 @@ class VillageScene(FieldScene):
         else:
             self.message = "\uc8fc\ubcc0\uc5d0\ub294 \uc0c1\ud638\uc791\uc6a9\ud560 \ub300\uc0c1\uc774 \uc5c6\uc2b5\ub2c8\ub2e4."
 
+    def _interact_plot(self, index):
+        """Mira's garden: sow an empty plot, pick a ripe one, otherwise water the whole garden."""
+        plot = self.garden[index]
+        if plot["crop"] is None:
+            from scenes.garden_scene import GardenScene
+            self.sfx("cursor")
+            self.game.scene = GardenScene(self.game, self, index)
+            return
+        if garden.is_ripe(plot):
+            self.message = garden.harvest(self, index)
+            self.sfx("chest")
+        else:
+            self.message = f"{garden.water(self)}  ({garden.status_text(plot, daytime.is_raining(self))})"
+            self.sfx("heal" if plot["watered"] else "cursor")
+        self.game.save_game()
+
     def _interact_angler(self):
         """Bram's requests come one after another; small talk once all three are done."""
         from gameplay.quests import ANGLER_CHAIN
@@ -324,9 +343,10 @@ class VillageScene(FieldScene):
         else:
             advice = "처음이라면 동쪽 숲길부터 가 보게. 슬라임 정도는 녹슨 검으로도 충분하지."
         lines = ["어서 오게! 잡화상 로건일세.", advice]
-        if self.fish_bag or self.ingredients:
+        goods = self.fish_bag or self.ingredients or self.crop_bag
+        if goods:
             lines.insert(1, "오, 쓸 만한 재료를 들고 왔군! 팔 생각이면 내가 사 주지.")
-        self.show_dialogue(lines, action="logan_fish" if self.fish_bag or self.ingredients else "open_shop")
+        self.show_dialogue(lines, action="logan_fish" if goods else "open_shop")
 
     def _offer_fish_sale(self):
         """Logan asks before buying the catch and the loot: anything kept can go to Rosa's kitchen."""
@@ -335,20 +355,23 @@ class VillageScene(FieldScene):
         from scenes.confirm_scene import ConfirmScene
 
         fish, items = sum(self.fish_bag.values()), sum(self.ingredients.values())
-        earned = fish_value(self.fish_bag) + ingredient_value(self.ingredients)
+        crops = sum(self.crop_bag.values())
+        earned = fish_value(self.fish_bag) + ingredient_value(self.ingredients) + garden.sale_value(self.crop_bag)
         what = " · ".join(part for part in ((f"물고기 {fish}마리" if fish else ""),
-                                            (f"재료 {items}개" if items else "")) if part)
+                                            (f"재료 {items}개" if items else ""),
+                                            (f"작물 {crops}개" if crops else "")) if part)
 
         def sell():
             self.gold += earned
             self.fish_bag.clear()
             self.ingredients.clear()
+            self.crop_bag.clear()
             self.sfx("coin")
             self.game.save_game()
             self.game.open_shop("logan")
 
         self.game.scene = ConfirmScene(self.game, self, f"{what}를 {earned}G에 팔까요?",
-                                       ["팔지 않은 생선과 재료는 여관 로사에게 가져가 요리할 수 있습니다.",
+                                       ["팔지 않은 생선·재료·작물은 여관 로사에게 가져가 요리할 수 있습니다.",
                                         "어느 쪽이든 고르고 나면 상점이 열립니다."],
                                        sell, on_no=lambda: self.game.open_shop("logan"))
         self.game.scene_name = "confirm"
@@ -524,6 +547,7 @@ class VillageScene(FieldScene):
         cam_x, cam_y = (round(v) for v in self._camera())
         surface.fill((0, 0, 0), (0, 0, WIDTH, self.VIEW_HEIGHT))
         surface.blit(self._static, (0, 0), pygame.Rect(cam_x, cam_y, WIDTH, self.VIEW_HEIGHT))
+        self._draw_garden(surface, cam_x, cam_y)
         people = [(self.VILLAGER, "townsfolk")]
         if daytime.shops_open(self):  # Logan packs up at night
             people.append((self.LOGAN, "shopkeeper"))
@@ -558,6 +582,23 @@ class VillageScene(FieldScene):
         self._draw_sky(surface)
         self._draw_dialogue(surface)
         self._draw_hud(surface)
+
+    def _draw_garden(self, surface, cam_x, cam_y):
+        """The hero's plots in Mira's garden: wet or dry soil, the crop's stage, hints over each plot."""
+        from utils.garden_art import draw_ripe_sparkle, draw_thirsty, plot_tile
+        t = TILE_SIZE
+        raining = daytime.is_raining(self)
+        for (gx, gy), plot in zip(garden.PLOTS, self.garden):
+            rect = pygame.Rect(gx * t - cam_x, gy * t - cam_y, t, t)
+            if not rect.colliderect((0, 0, WIDTH, self.VIEW_HEIGHT)):
+                continue
+            surface.blit(plot_tile(plot["crop"], garden.stage(plot), plot["watered"] or raining, t), rect)
+            if garden.is_ripe(plot):
+                draw_ripe_sparkle(surface, rect, self.portal_clock)
+        thirsty = any(p["crop"] and not garden.is_ripe(p) and not p["watered"] for p in self.garden)
+        if thirsty and not raining:  # one drop over the garden: it still needs today's water
+            mx, my = garden.PLOTS[1]
+            draw_thirsty(surface, pygame.Rect(mx * t - cam_x, my * t - cam_y, t, t), self.portal_clock)
 
     def _draw_door_beacon(self, surface, cam_x, cam_y):
         """A bobbing "!" bubble over the chief's door while Tomi is leading the way."""

@@ -1,7 +1,7 @@
 """Day, night and weather. Time only passes outdoors while the hero acts: walking, fighting, fishing.
 
 Standing still stops the clock, and a night at Rosa's inn wakes the hero at dawn. The weather is
-rolled for each new day (at midnight). Night adds night-only fish; rain brings quicker bites and
+rolled for each new day (at midnight), when Mira's garden also grows (gameplay/garden.py). Night adds night-only fish; rain brings quicker bites and
 more rare fish. Enemies and battles are not affected.
 """
 
@@ -57,6 +57,8 @@ def advance(field, hours, rng=random):
     total = field.hour + hours
     while total >= 24:
         total -= 24
+        from gameplay.garden import end_day
+        end_day(field)  # the day's watering (or rain) is booked before the weather changes
         field.day += 1
         field.weather = _roll(rng)
     field.hour = total

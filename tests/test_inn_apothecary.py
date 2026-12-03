@@ -123,7 +123,10 @@ class ApothecaryTests(unittest.TestCase):
         pygame.display.set_mode((1, 1))
 
     def test_mira_opens_her_own_shop(self):
+        from gameplay.quests import GARDEN_CHAIN
         game, scene = keeper_room("apothecary")
+        for quest_id in GARDEN_CHAIN:  # her garden requests come first (tests/test_garden.py)
+            scene.sub_quests[quest_id]["status"] = "COMPLETED"
         talk_keeper(scene)
         self.assertEqual(game.opened_shop, "mira")
 

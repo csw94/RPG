@@ -158,6 +158,9 @@ class StatusScene(BaseScene):
                 for fish, count in getattr(f, "fish_bag", {}).items()]
         rows += [{"kind": "food", "id": item, "source": "ingredient", "label": f"{INGREDIENTS[item]['name']} ×{count}"}
                  for item, count in getattr(f, "ingredients", {}).items()]
+        from gameplay.garden import CROPS
+        rows += [{"kind": "food", "id": crop, "source": "crop", "label": f"{CROPS[crop]['name']} ×{count}"}
+                 for crop, count in getattr(f, "crop_bag", {}).items()]
         return rows
 
     def visible_range(self):
@@ -238,7 +241,8 @@ class StatusScene(BaseScene):
         if kind == "food":
             from gameplay.fishing import FISH
             from gameplay.ingredients import INGREDIENTS
-            info = FISH[item_id] if row["source"] == "fish" else INGREDIENTS[item_id]
+            from gameplay.garden import CROPS
+            info = {"fish": FISH, "crop": CROPS}.get(row["source"], INGREDIENTS)[item_id]
             return info["name"], [info["desc"], f"로건에게 팔면 {info['price']}G"], "여관 로사의 요리 재료"
         if kind == "accessory":
             info = ACCESSORIES[item_id]
@@ -583,8 +587,8 @@ class StatusScene(BaseScene):
             self._ink(surface, name, (x + 20, quests.y + 31), 13, soft=not done)
         self._ink(surface, "마을 사람들의 부탁", (quests.x + 12, quests.y + 54), 15)
         for index, (name, text) in enumerate(self.quest_rows()):
-            col, row = divmod(index, 5)  # 3 columns x 5 rows fit 15 requests
-            x, y = quests.x + 10 + col * 153, quests.y + 74 + row * 15
+            col, row = divmod(index, 6)  # 3 columns x 6 rows fit 18 requests
+            x, y = quests.x + 10 + col * 153, quests.y + 70 + row * 13
             self._ink(surface, name, (x, y), 11)
             short = text.replace("진행 중 ", "").replace(" · 보고하기", " 보고")
             self._ink(surface, short, (x + 146, y), 11, right=True, soft=text == "미수락")

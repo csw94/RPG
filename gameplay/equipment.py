@@ -64,6 +64,8 @@ ACCESSORIES = {
     # fishing_zone: multiplies the width of the fishing minigame's green zone.
     "master_float": {"name": "명인의 찌", "price": 0, "fishing_zone": 1.4,
                      "desc": "낚시 초록 칸이 40% 넓어짐 · 낚시꾼 브람의 보물"},
+    "green_thumb": {"name": "초록 손 장갑", "price": 0, "harvest_bonus": 1, "defense": 2,
+                    "desc": "텃밭 수확 +1개 · 방어력 +2 · 약사 미라의 보물"},
 }
 
 # Gear kept only so very old saves still load; not part of the collection.

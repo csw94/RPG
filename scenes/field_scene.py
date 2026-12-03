@@ -95,6 +95,11 @@ class FieldScene(BaseScene):
         self.weather = state.get("weather", "clear") if state.get("weather") in daytime.WEATHERS else "clear"
         self.contest_best = int(state.get("contest_best", 0))  # Bram's fishing contest
         self.contest_wins = int(state.get("contest_wins", 0))
+        # Mira's garden: the plots, crops carried, and the best quality ever picked of each crop.
+        from gameplay import garden
+        self.garden = garden.load_plots(state.get("garden"))
+        self.crop_bag = garden.load_bag(state.get("crop_bag"))
+        self.crop_log = garden.load_log(state.get("crop_log"))
         # Recipes Rosa knows; older saves learn whatever their records already allow, silently.
         from gameplay.cooking import learn_recipes
         self.recipes_unlocked = {key for key in state.get("recipes_unlocked", ()) if key in RECIPES}
@@ -387,6 +392,8 @@ class FieldScene(BaseScene):
                 "ingredients": dict(self.ingredients), "ingredient_log": sorted(self.ingredient_log),
                 "recipes_unlocked": sorted(self.recipes_unlocked),
                 "contest_best": self.contest_best, "contest_wins": self.contest_wins,
+                "garden": [dict(plot) for plot in self.garden], "crop_bag": dict(self.crop_bag),
+                "crop_log": dict(self.crop_log),
                 "hour": round(self.hour, 3), "day": self.day, "weather": self.weather,
                 "meal": dict(self.meal) if self.meal else None, "recipes_cooked": sorted(self.recipes_cooked),
                 "hp": self.hp, "max_hp": self.max_hp,
@@ -474,7 +481,13 @@ class FieldScene(BaseScene):
             self.show_dialogue(["대장장이 브론: 흠, 좋은 장비로군. 더 단단하게 두드려 주지."], action="open_smithy")
             return
         if name == "apothecary":
-            self.show_dialogue(["약사 미라: 어서 오세요! 오늘 끓인 물약이 아주 잘 됐어요."],
+            from gameplay.quests import GARDEN_CHAIN
+            pending = next((q for q in GARDEN_CHAIN if self.sub_quests[q]["status"] != "COMPLETED"), None)
+            if pending and (self.quest_due(pending) or self.sub_quests[pending]["status"] == "NOT_STARTED"):
+                self._offer_sidequest(pending)
+                return
+            self.show_dialogue(["약사 미라: 어서 오세요! 오늘 끓인 물약이 아주 잘 됐어요.",
+                                "가게 옆 텃밭은 마음껏 쓰세요. 물은 하루 한 번이면 충분해요!"],
                                action="open_apothecary")
             return
 
@@ -717,6 +730,10 @@ class FieldScene(BaseScene):
                 quest["progress"] = min(quest["target"], len(self.fish_log))
             elif info.get("fish"):  # hand-in: counts what is in the bag right now
                 quest["progress"] = min(quest["target"], self.fish_bag.get(info["fish"], 0))
+            elif info.get("crop"):  # hand-in from the crop basket
+                quest["progress"] = min(quest["target"], self.crop_bag.get(info["crop"], 0))
+            elif info.get("crop_show"):  # "show me one": the best quality ever harvested
+                quest["progress"] = int(self.crop_log.get(info["crop_show"], 0) >= info["stars"])
 
     def quest_due(self, quest_id):
         """True when the giver has something to say: an offer or a hand-in."""
@@ -750,10 +767,13 @@ class FieldScene(BaseScene):
             return False
         if info.get("fish") and self.fish_bag.get(info["fish"], 0) < quest["target"]:
             return False  # sold or cooked since the progress was counted
-        if info.get("fish"):  # hand the fish over
-            self.fish_bag[info["fish"]] -= quest["target"]
-            if not self.fish_bag[info["fish"]]:
-                del self.fish_bag[info["fish"]]
+        if info.get("crop") and self.crop_bag.get(info["crop"], 0) < quest["target"]:
+            return False
+        for kind, bag in (("fish", self.fish_bag), ("crop", self.crop_bag)):  # hand the catch over
+            if info.get(kind):
+                bag[info[kind]] -= quest["target"]
+                if not bag[info[kind]]:
+                    del bag[info[kind]]
         reward = info["reward"]
         self.gold += reward.get("gold", 0)
         self.potions = min(10, self.potions + reward.get("potions", 0))

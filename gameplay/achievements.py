@@ -82,9 +82,18 @@ ACHIEVEMENTS = {
                         "check": lambda f: getattr(f, "contest_wins", 0) >= 3},
     "week_adventurer": {"name": "일주일 모험가", "desc": "모험 7일째를 맞이했다",
                         "check": lambda f: getattr(f, "day", 1) >= 7},
+    "first_harvest": {"name": "첫 수확", "desc": "텃밭에서 처음으로 작물을 거뒀다",
+                      "check": lambda f: bool(getattr(f, "crop_log", {}))},
+    "master_gardener": {"name": "텃밭 명인", "desc": "모든 작물을 별 세 개로 길러 냈다",
+                        "check": lambda f: all(getattr(f, "crop_log", {}).get(crop, 0) >= 3 for crop in _crops())},
     "ng_plus": {"name": "다시 별빛 아래", "desc": "2회차 모험을 시작했다",
                 "check": lambda f: getattr(f, "cycle", 1) >= 2},
 }
+
+
+def _crops():
+    from gameplay.garden import CROPS
+    return CROPS
 
 
 def check_achievements(field):
