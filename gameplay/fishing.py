@@ -54,7 +54,7 @@ FISH = {
 }
 
 BITE_WINDOW = 0.9          # seconds to strike once the float dips
-WAIT_RANGE = (1.2, 3.6)    # seconds before a bite
+WAIT_RANGE = (0.9, 2.6)    # seconds before a bite
 CREEL_CAP = 99             # most of one kind the hero carries
 
 DIRECTIONS = {"up": (0, -1), "down": (0, 1), "left": (-1, 0), "right": (1, 0)}

@@ -21,7 +21,7 @@ from gameplay.world_data import FIELD_ROUTES, SHRINES
 
 
 # Dialogue typing speed in characters per second (None = whole line at once).
-TEXT_SPEEDS = {"slow": 18, "normal": 40, "fast": 90, "instant": None}
+TEXT_SPEEDS = {"slow": 24, "normal": 60, "fast": 120, "instant": None}
 ACTION_KEYS = (pygame.K_SPACE, pygame.K_RETURN, pygame.K_z)
 
 
@@ -31,7 +31,7 @@ class FieldScene(BaseScene):
     VIEW_HEIGHT = 512
     PLAYER_RADIUS = 0.25
     NPC_RADIUS = 0.70
-    WALK_SPEED = 4.6  # map tiles per second
+    WALK_SPEED = 5.4  # map tiles per second
 
     def __init__(self, game, state=None):
         super().__init__(game)

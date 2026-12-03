@@ -12,7 +12,7 @@ from utils.fish_art import draw_fish, draw_ingredient
 ROW_PITCH = 34  # 12 rows (rest + 11 fish dishes) above the message box
 TABS = (("fish", "생선 요리"), ("ingredient", "재료 요리"), ("garden", "텃밭 요리"))
 # The cooking show after an order: ingredients drop in, the pot boils, a puff of steam, the dish.
-DROP_END, POOF_AT, REVEAL_AT, COOK_TIME = 0.9, 1.9, 2.2, 4.2
+DROP_END, POOF_AT, REVEAL_AT, COOK_TIME = 0.75, 1.1, 1.3, 2.6
 SHOW = pygame.Rect(170, 70, 460, 400)
 
 
@@ -261,8 +261,8 @@ class CookingScene(BaseScene):
             stove.midbottom = (panel.centerx, panel.bottom - 30)
             mouth = dish_art.draw_stove(surface, stove, self.clock, boil)
             for index, (bag, item) in enumerate(show["items"]):
-                start = index * 0.15
-                k = (t - start) / 0.5
+                start = index * 0.1
+                k = (t - start) / 0.35
                 if not 0 <= k < 1:
                     continue
                 sx = panel.x + 60 if index % 2 == 0 else panel.right - 60
@@ -285,7 +285,7 @@ class CookingScene(BaseScene):
                                        round(30 + k * 40))
             return
         center = (panel.centerx, panel.y + 150)
-        k = min(1.0, (t - REVEAL_AT) / 0.3)
+        k = min(1.0, (t - REVEAL_AT) / 0.2)
         glow = pygame.Surface(surface.get_size(), pygame.SRCALPHA)
         for index in range(12):
             a = self.clock * 0.5 + index * math.pi / 6

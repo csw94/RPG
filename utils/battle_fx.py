@@ -20,6 +20,7 @@ COLORS = {"none": (255, 255, 255), "light": (255, 236, 150), "wind": (150, 230, 
 DURATION = {"slash": 0.3, "claw": 0.35, "impact": 0.2, "fire": 0.55, "wind": 0.55, "earth": 0.55, "light": 0.6,
             "dark": 0.6, "heal": 0.7, "guard": 0.55, "poison": 0.6, "burn": 0.6, "stun": 0.7, "level_up": 1.0,
             "charge": 0.45, "miss": 0.35}
+DURATION = {kind: seconds * 0.8 for kind, seconds in DURATION.items()}  # quicker, to match battle PACE
 ELEMENTS = ("fire", "wind", "earth", "light", "dark")
 
 

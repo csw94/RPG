@@ -14,9 +14,11 @@ from scenes.base_scene import BaseScene
 from utils import battle_art, battle_fx, ui
 from utils.pixel_art import enemy_idle, hero_sprite
 
-EVENT_TIME = {"damage": 0.55, "heal": 0.5, "miss": 0.45, "status": 0.55, "status_tick": 0.5,
-              "level_up": 1.0, "xp": 0.8, "defeat": 0.7, "lose": 0.9, "skill": 0.45,
-              "attack": 0.32, "stunned": 0.6, "guard": 0.5, "phase": 1.4}
+PACE = 0.7  # every beat of a battle plays at 70% of its original length (v0.39: snappier fights)
+EVENT_TIME = {kind: round(seconds * PACE, 3) for kind, seconds in {
+    "damage": 0.55, "heal": 0.5, "miss": 0.45, "status": 0.55, "status_tick": 0.5,
+    "level_up": 1.0, "xp": 0.8, "defeat": 0.7, "lose": 0.9, "skill": 0.45,
+    "attack": 0.32, "stunned": 0.6, "guard": 0.5, "phase": 1.4}.items()}
 ELEMENT_COLORS = {"light": (255, 236, 150), "wind": (150, 230, 190), "earth": (214, 170, 110),
                   "fire": (255, 140, 70), "dark": (170, 120, 220), "none": (255, 255, 255)}
 STATUS_COLORS = {"poison": (150, 96, 190), "burn": (230, 110, 54), "stun": (230, 200, 90)}
@@ -245,7 +247,7 @@ class BattleScene(BaseScene):
                 label, color = str(event["amount"]), ELEMENT_COLORS.get(event.get("element"), (255, 255, 255))
             self._popup(label, color, x, big=bool(event.get("crit") or event.get("weak")))
             if target == "enemy":
-                self.trail_wait["enemy"] = 0.3
+                self.trail_wait["enemy"] = 0.2
                 self.shown_enemy_hp = max(0, self.shown_enemy_hp - event["amount"])
         elif kind == "heal":
             self._popup(f"+{event['amount']}", (130, 230, 140), x)
@@ -315,7 +317,7 @@ class BattleScene(BaseScene):
         if side == "hero":
             self.shown_hero_hp = max(0, min(self.game.field.max_hp, self.shown_hero_hp + change))
             if change < 0:
-                self.trail_wait["hero"] = 0.3
+                self.trail_wait["hero"] = 0.2
 
     def _drain_trails(self, dt):
         """The white 'lost HP' strip waits a moment, then slides down to the real value."""
@@ -331,7 +333,7 @@ class BattleScene(BaseScene):
                 if self.trail_wait[side] > 0:
                     continue
                 step, self.trail_wait[side] = -self.trail_wait[side], 0.0
-            self.trail[side] = max(float(values[side]), self.trail[side] - max(1, maxima[side]) * 1.2 * step)
+            self.trail[side] = max(float(values[side]), self.trail[side] - max(1, maxima[side]) * 1.8 * step)
 
     def enemy_alpha(self):
         """255 while fighting; fades to 0 as the enemy is defeated."""
