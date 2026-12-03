@@ -1,7 +1,6 @@
 """Base interface and shared drawing helpers for scenes."""
 
 from abc import ABC, abstractmethod
-import pygame
 
 from utils import ui
 

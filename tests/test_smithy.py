@@ -9,7 +9,6 @@ import pygame
 
 from scenes.field_scene import FieldScene
 from scenes.smithy_scene import MAX_UPGRADE, SmithyScene, upgrade_cost
-from scenes.village_scene import VillageScene
 
 
 class FakeGame:

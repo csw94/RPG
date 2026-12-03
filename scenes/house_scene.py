@@ -4,7 +4,7 @@ import pygame
 
 from gameplay.world_data import SHRINES
 from scenes.field_scene import FieldScene
-from settings import HEIGHT, TILE_SIZE, WIDTH
+from settings import TILE_SIZE
 from utils.interior_art import interior_sprite
 from utils.pixel_art import NPC_SIZE, PALETTE, hero_sprite, walk_frame, sprite, npc_sprite
 

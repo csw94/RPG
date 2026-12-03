@@ -82,16 +82,6 @@ CONSUMABLES = {
     "elixir": {"name": "엘릭서", "price": 300, "heal": 9999, "mp": 9999, "cure": True, "cap": 3,
                "desc": "HP·MP 완전 회복 · 상태이상 해제 (3개까지)"},
 }
-# Everything usable from the battle item menu. Potions live in their own save fields
-# ("attr"); the newer consumables are counted in FieldScene.items.
-CONSUMABLES = {
-    "small_potion": {**SMALL_POTION, "attr": "potions"},
-    "high_potion": {**HIGH_POTION, "attr": "high_potions"},
-    "mana_potion": {"name": "마나 물약", "price": 50, "mp": 30, "desc": "MP 30 회복"},
-    "antidote": {"name": "해독제", "price": 25, "cure": True, "desc": "독·화상·빙결 같은 상태이상 해제"},
-    "elixir": {"name": "엘릭서", "price": 300, "heal": 9999, "mp": 9999, "cure": True, "cap": 3,
-               "desc": "HP·MP 완전 회복 · 상태이상 해제 (3개까지)"},
-}
 
 SHOP_TABS = (("weapon", "무기"), ("armor", "방어구"), ("accessory", "장신구"), ("potion", "소모품"))
 SHOP_ITEMS = (

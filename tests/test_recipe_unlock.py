@@ -9,7 +9,6 @@ os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 import pygame
 
 from gameplay.cooking import RECIPES, STARTER_RECIPES, can_cook, hints, is_unlocked, learn_recipes
-from gameplay.ingredients import DROPS
 from gameplay.new_game_plus import new_game_plus_state
 from scenes.cooking_scene import CookingScene
 from scenes.field_scene import FieldScene

@@ -1,6 +1,5 @@
 """Release tooling: notes come from HANDOVER, and CI runs the tests before building."""
 
-import os
 import sys
 import unittest
 from pathlib import Path

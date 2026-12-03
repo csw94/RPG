@@ -6,7 +6,6 @@ background track on a reserved channel and keeps quiet when no audio device exis
 Music is rendered in a background thread at start-up so switching tracks never stalls.
 """
 
-import math
 import random
 import threading
 from array import array

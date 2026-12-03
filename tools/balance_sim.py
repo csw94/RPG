@@ -24,9 +24,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from gameplay.combat import SKILLS, BattleEngine
 from gameplay.cooking import RECIPES, can_cook, cook
-from gameplay.fishing import FISH, catch_chance, pick_fish
-from gameplay.enemies import ENEMIES
-from gameplay.equipment import ARMORS
+from gameplay.fishing import catch_chance, pick_fish
 from gameplay.world_data import FIELD_ROUTES
 from scenes.field_scene import FieldScene
 from scenes.dungeon_scene import SHRINE_DUNGEONS
