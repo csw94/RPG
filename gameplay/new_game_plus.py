@@ -4,7 +4,7 @@
 # chests, picked herbs, key items, position) starts fresh.
 CARRIED = ("level", "xp", "max_hp", "max_mp", "atk", "defense", "evasion_bonus", "gold",
            "potions", "high_potions", "weapon", "armor", "accessory", "owned_weapons", "owned_armors",
-           "owned_accessories", "bestiary", "fish_log", "recipes_cooked", "ingredient_log", "recipes_unlocked", "contest_best", "contest_wins", "crop_log", "achievements", "play_time", "stats", "difficulty",
+           "owned_accessories", "bestiary", "fish_log", "recipes_cooked", "ingredient_log", "recipes_unlocked", "contest_best", "contest_wins", "crop_log", "dex_claimed", "achievements", "play_time", "stats", "difficulty",
            "layout_version")
 
 # Per extra cycle: enemy HP +160%, damage taken +60%, gold and experience +30%.

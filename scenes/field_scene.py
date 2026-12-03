@@ -100,6 +100,8 @@ class FieldScene(BaseScene):
         self.garden = garden.load_plots(state.get("garden"))
         self.crop_bag = garden.load_bag(state.get("crop_bag"))
         self.crop_log = garden.load_log(state.get("crop_log"))
+        from gameplay.fish_dex import load_claimed
+        self.dex_claimed = load_claimed(state.get("dex_claimed"))  # fish dex pages already paid
         # Recipes Rosa knows; older saves learn whatever their records already allow, silently.
         from gameplay.cooking import learn_recipes
         self.recipes_unlocked = {key for key in state.get("recipes_unlocked", ()) if key in RECIPES}
@@ -393,7 +395,7 @@ class FieldScene(BaseScene):
                 "recipes_unlocked": sorted(self.recipes_unlocked),
                 "contest_best": self.contest_best, "contest_wins": self.contest_wins,
                 "garden": [dict(plot) for plot in self.garden], "crop_bag": dict(self.crop_bag),
-                "crop_log": dict(self.crop_log),
+                "crop_log": dict(self.crop_log), "dex_claimed": list(self.dex_claimed),
                 "hour": round(self.hour, 3), "day": self.day, "weather": self.weather,
                 "meal": dict(self.meal) if self.meal else None, "recipes_cooked": sorted(self.recipes_cooked),
                 "hp": self.hp, "max_hp": self.max_hp,

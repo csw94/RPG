@@ -210,7 +210,9 @@ class HouseInteriorScene(FieldScene):
             self.game.enter_world("village", self._outside_door())
             return
         near_npc = (x - self.npcs[0][0]) ** 2 + (y - self.npcs[0][1]) ** 2 <= 1.5
-        if not near_npc and self._near_bed() and self.house_id in ("village_house_1", "village_house_2"):
+        if not near_npc and self._facing_trophies():
+            self._read_trophies()
+        elif not near_npc and self._near_bed() and self.house_id in ("village_house_1", "village_house_2"):
             self._rest()
         elif self.house_id in KEEPERS:
             if near_npc:
@@ -240,6 +242,41 @@ class HouseInteriorScene(FieldScene):
         if self.bed and self.house_id in ("village_house_1", "village_house_2"):
             markers += [("bed", p) for p in self.solid_tiles(self.bed)]
         return markers
+
+    def _facing_trophies(self):
+        from gameplay.fish_dex import TROPHY_SPOT
+        x, y = self.player["x"], self.player["y"]
+        return (self.house_id == "village_inn" and self.facing == "up"
+                and abs(x - TROPHY_SPOT[0]) <= 1.6 and abs(y - TROPHY_SPOT[1]) <= 0.6)
+
+    def _read_trophies(self):
+        from gameplay.fish_dex import TROPHY_FISH, trophies
+        from gameplay.fishing import FISH
+        caught = trophies(self)
+        if not caught:
+            self.show_dialogue(["벽에 빈 트로피 판이 4개 걸려 있다.",
+                                "로사: 귀한 물고기를 낚아 오면 여기 걸어 줄게요. 손님 방 자랑거리로요!"])
+            return
+        names = ", ".join(FISH[fish]["name"] for fish in caught)
+        self.show_dialogue([f"트로피 벽 {len(caught)}/{len(TROPHY_FISH)}: {names}",
+                            "로사: 손님들이 오면 다들 이 벽 앞에서 한참을 서 있다니까요."])
+
+    def _draw_trophies(self, surface):
+        """Rosa hangs a plaque for each rare fish the hero has landed on the inn's back wall."""
+        from gameplay.fish_dex import TROPHY_FISH, trophies
+        from utils.fish_art import draw_fish
+        t = TILE_SIZE
+        caught = set(trophies(self))
+        for index, fish in enumerate(TROPHY_FISH):
+            plaque = pygame.Rect(0, 0, 40, 26)
+            plaque.center = (round((10.5 + index * 1.35) * t), round((self.ROOM[1] - 1.1) * t))
+            pygame.draw.rect(surface, PALETTE["outline"], plaque.inflate(4, 4), border_radius=4)
+            pygame.draw.rect(surface, (122, 78, 46), plaque, border_radius=3)
+            pygame.draw.rect(surface, (160, 108, 64), plaque.inflate(-6, -6), border_radius=2)
+            pygame.draw.line(surface, PALETTE["outline"], (plaque.centerx, plaque.top - 6), (plaque.centerx, plaque.top), 1)
+            if fish in caught:
+                draw_fish(surface, plaque.center, fish, 32)
+                pygame.draw.rect(surface, (230, 190, 90), (plaque.centerx - 5, plaque.bottom - 5, 10, 3))
 
     def _near_bed(self):
         if not self.bed:
@@ -345,6 +382,8 @@ class HouseInteriorScene(FieldScene):
     def draw(self, surface):
         surface.fill((24, 18, 22))
         self._draw_room(surface)
+        if self.house_id == "village_inn":
+            self._draw_trophies(surface)
         title, npc_name = HOUSES[self.house_id]
         t = TILE_SIZE
         flat = [item for item in self.layout if not item["solid"]]

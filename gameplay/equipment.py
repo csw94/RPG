@@ -64,6 +64,8 @@ ACCESSORIES = {
     # fishing_zone: multiplies the width of the fishing minigame's green zone.
     "master_float": {"name": "명인의 찌", "price": 0, "fishing_zone": 1.4,
                      "desc": "낚시 초록 칸이 40% 넓어짐 · 낚시꾼 브람의 보물"},
+    "dex_charm": {"name": "물고기 박사의 비늘 부적", "price": 0, "fishing_zone": 1.2, "attack": 3, "defense": 3,
+                  "desc": "낚시 초록 칸 20% 넓어짐 · 공격력 +3 · 방어력 +3 · 물고기 도감 완성 보상"},
     "green_thumb": {"name": "초록 손 장갑", "price": 0, "harvest_bonus": 1, "defense": 2,
                     "desc": "텃밭 수확 +1개 · 방어력 +2 · 약사 미라의 보물"},
 }

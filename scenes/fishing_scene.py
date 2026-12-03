@@ -119,10 +119,30 @@ class FishingScene(BaseScene):
             self.message = f"{fish['name']}을(를) 낚았습니다! ({fish['price']}G)" + ("  · 새로운 물고기!" if first else "")
             if learned:
                 self.message += f"  · {learned_text(learned)}"
+            from gameplay import fish_dex
+            if first and self.round.fish in fish_dex.TROPHY_FISH:
+                self.message += "  · 여관 방 벽에 트로피를 걸었다!"
+            rewards = fish_dex.claim(self.field)
+            if rewards:
+                self.message += "  · " + " · ".join(rewards)
             self.game.save_game()
         else:
             self.sfx("miss")
             self.message = self.round.reason
+
+    def _draw_message(self, surface, width=590):
+        """The message line, shrunk to fit; a long one breaks at its '·' parts onto two lines."""
+        for size in (18, 16):
+            image = self.game.font(size).render(self.message, True, ui.INK)
+            if image.get_width() <= width:
+                surface.blit(image, (36, 522))
+                return
+        parts, lines = self.message.split("  · "), ["", ""]
+        for part in parts:
+            row = 0 if not lines[1] and self.game.font(14).size((lines[0] + "  · " + part).strip(" ·"))[0] <= width else 1
+            lines[row] = (lines[row] + "  · " + part) if lines[row] else part
+        for row, text in enumerate(lines):
+            surface.blit(self.game.font(14).render(text, True, ui.INK), (36, 514 + row * 18))
 
     def _settle_contest(self):
         """A contest cast: score it (the fish goes back), and post the standings after the last one."""
@@ -206,7 +226,7 @@ class FishingScene(BaseScene):
             art.draw_weather(surface, self.frozen, self.clock)
         self._draw_round(surface, colors)
         ui.frame(surface, pygame.Rect(20, 508, 620, 76), "parchment")
-        surface.blit(self.game.font(18).render(self.message, True, ui.INK), (36, 522))
+        self._draw_message(surface)
         leave_key = "ESC 기권" if self.contest else "ESC 그만하기"
         if self.standings is not None:
             hint = "Space 돌아가기"
