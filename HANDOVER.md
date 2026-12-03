@@ -7,6 +7,24 @@
   - 로컬 EXE `dist\ChroniclesOfPixel.exe`도 같은 태그로 빌드함
 - 테스트 567개 모두 통과: `.venv\Scripts\python.exe -m unittest discover -s tests`
 
+## 진행 중: 다음 업데이트 5단계 (2026-12-03 사용자 지시 "하나씩 다해줘")
+- 순서: ① 전투 연출 강화(완료, 미릴리즈) → ② 요리 화면 연출 → ③ 마을 텃밭 → ④ 물고기 도감 보상 → ⑤ 피드백 반영. 단계마다 로컬 커밋, 다 끝나면 한 번에 릴리즈
+- 사용자 결정
+  - ③ 텃밭: **텃밭+부탁·품질** 방식. 물 주기 필요(비 오는 날 자동), 작물 품질 별 1~3, NPC 부탁·업적 포함
+  - ④ 도감: **완성 보상+트로피**. 장소별 물고기를 다 모으면 골드·장신구 보상과 업적, 희귀 물고기(별 3)를 처음 잡으면 집 벽에 트로피
+  - ⑤ 피드백: 사용자가 직접 플레이한 피드백이 필요. 없으면 측정 가능한 부분(밸런스 시뮬)만
+
+## 전투 연출 강화 (미릴리즈)
+- 새 모듈 `utils/battle_fx.py`: `Effects`(시간 제한 효과 + 파편 입자). 베기(`slash`), 속성 폭발(`fire`/`wind`/`earth`/`light`/`dark`), 할퀴기(`claw`), 타격 별(`impact`), 회복·가드·상태이상(`poison`/`burn`/`stun`)·레벨업·스킬 마법진(`charge`)·회피(`miss`), 격파 조각(`shatter`). `popup_scale`(숫자가 크게 튀어나왔다 줄어듦), `draw_ambient`(장소별 나뭇잎·눈·불티·먼지·반딧불, 비)
+- `BattleScene`
+  - 주인공이 오른쪽(적)을 봄(`hero_image`), 숨쉬기 흔들림
+  - `_effects`가 이벤트마다 효과 추가. 치명타·약점은 `quake`(화면 흔들림)와 큰 숫자
+  - 주인공 피격 시 `hurt_flash`(붉게 깜빡)
+  - HP 바 잔상: `trail`/`trail_wait`(0.3초 뒤 줄어듦). 주인공 HP 바도 재생에 맞춰 줄어듦(`shown_hero_hp`, 예전엔 라운드 시작 때 한 번에 줄었음)
+  - 격파: `defeat_clock`으로 적이 하얗게 사라지며 가라앉음
+  - 배경: `battle_art.backdrop(kind, phase)` 야외는 저녁·밤 색(밤에는 별), 던전은 그대로. 장면은 `phase`, `raining` 보관
+- 테스트: `test_battle_fx`(15개)
+
 ## 던지기 모션·자동 재투척 (v0.37.0)
 - 던지기: `FishingScene.cast()`가 `casting`을 켜고 `CAST_TIME`(0.8초) 동안 낚싯대를 뒤로 젖혔다 휘두름(`fishing_art.cast_angle`, `WIND_UP`/`RELEASE`), 찌가 포물선으로 날아감(`cast_float_pos`), 착수 시 물보라
   - 던지는 동안 라운드 시계는 멈춤. 스페이스는 무시(성급함 처리 안 함), ESC는 됨. 남은 dt는 라운드로 넘김

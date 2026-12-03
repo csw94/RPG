@@ -174,10 +174,28 @@ def _dungeon(kind):
     return c
 
 
-def backdrop(kind):
+LIGHT = {"evening": (250, 196, 170), "night": (92, 104, 168)}  # outdoor light by time of day
+
+
+def backdrop(kind, phase="day"):
+    """The battle backdrop; outdoor scenes are tinted for evening and night (dungeons never change)."""
     if kind not in KINDS:
         kind = "forest"
-    if kind not in _CACHE:
-        canvas = _dungeon(kind) if kind.startswith("dungeon_") else _outdoor(kind)
-        _CACHE[kind] = pygame.transform.scale(canvas, (W * 2, H * 2))
-    return _CACHE[kind]
+    if kind.startswith("dungeon_") or phase not in LIGHT:
+        phase = "day"
+    key = (kind, phase)
+    if key not in _CACHE:
+        if phase == "day":
+            canvas = _dungeon(kind) if kind.startswith("dungeon_") else _outdoor(kind)
+            _CACHE[key] = pygame.transform.scale(canvas, (W * 2, H * 2))
+        else:
+            image = backdrop(kind).copy()
+            image.fill(LIGHT[phase], special_flags=pygame.BLEND_RGB_MULT)
+            if phase == "night":
+                rng = random.Random(kind)
+                for _ in range(40):
+                    x, y = rng.randrange(W * 2), rng.randrange(150)
+                    if sum(image.get_at((x, y))[:3]) < 260:  # only on open sky
+                        image.fill((236, 236, 255), (x, y, 2, 2))
+            _CACHE[key] = image
+    return _CACHE[key]

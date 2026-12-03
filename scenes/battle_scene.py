@@ -4,11 +4,14 @@ The engine resolves a whole round at once and returns events; this scene plays t
 one by one (lunges, hit shake, floating numbers) and only then hands control back.
 """
 
+import math
+
 import pygame
 
+from gameplay import daytime
 from gameplay.combat import STATUS_NAMES, BattleEngine
 from scenes.base_scene import BaseScene
-from utils import battle_art, ui
+from utils import battle_art, battle_fx, ui
 from utils.pixel_art import enemy_idle, hero_sprite
 
 EVENT_TIME = {"damage": 0.55, "heal": 0.5, "miss": 0.45, "status": 0.55, "status_tick": 0.5,
@@ -45,6 +48,15 @@ class BattleScene(BaseScene):
         self.clock = 0.0              # drives the enemy's idle animation
         self.flash = 0.0              # full-screen flash when the final boss awakens
         self.kind = self.backdrop_kind()  # fixed: losing moves the hero to the village mid-fight
+        self.phase = daytime.phase(getattr(game.field, "hour", daytime.START_HOUR))
+        self.raining = getattr(game.field, "weather", "clear") == "rain"
+        self.fx = battle_fx.Effects()
+        self.quake = 0.0              # whole-arena shake on crits and weak spots
+        self.hurt_flash = 0.0         # the hero blinks red when hit
+        self.defeat_clock = None      # seconds into the enemy's defeat fade
+        self.shown_hero_hp = game.field.hp
+        self.trail = {"hero": float(game.field.hp), "enemy": float(self.shown_enemy_hp)}  # lagging HP bars
+        self.trail_wait = {"hero": 0.0, "enemy": 0.0}
         self.sfx("encounter")
 
     # --- compatibility helpers ------------------------------------------------------
@@ -169,6 +181,7 @@ class BattleScene(BaseScene):
 
     def _run(self, action, skill_id=None):
         self.sfx("confirm")
+        self.shown_hero_hp = self.game.field.hp  # the bar follows the playback, not the result
         events = self.engine.act(action, skill_id)
         self.game.save_game()
         self.queue = list(events)
@@ -191,6 +204,12 @@ class BattleScene(BaseScene):
         for popup in self.popups:
             popup["age"] += dt
         self.popups = [p for p in self.popups if p["age"] < 1.0]
+        self.fx.update(dt)
+        self.quake = max(0.0, self.quake - dt)
+        self.hurt_flash = max(0.0, self.hurt_flash - dt)
+        if self.defeat_clock is not None:
+            self.defeat_clock += dt
+        self._drain_trails(dt)
         if self.mode == "playing":
             self.event_timer -= dt
             while self.event_timer <= 0:
@@ -209,10 +228,13 @@ class BattleScene(BaseScene):
         kind, target = event["type"], event.get("target")
         self._cue(event)
         x = {"hero": battle_art.HERO_SPOT * 2, "enemy": battle_art.ENEMY_SPOT * 2}.get(target, 400)
+        self._effects(event, x)
         if kind in ("attack", "skill"):
             self.lunge[event["actor"]] = 0.25
         elif kind in ("damage", "status_tick"):
             self.shake[target] = 0.35
+            if target == "hero":
+                self._hit_bar("hero", -event["amount"])
             if event.get("weak"):
                 label, color = f"{event['amount']} 약점!", (255, 214, 90)
             elif event.get("crit"):
@@ -221,11 +243,14 @@ class BattleScene(BaseScene):
                 label, color = str(event["amount"]), STATUS_COLORS[event["status"]]
             else:
                 label, color = str(event["amount"]), ELEMENT_COLORS.get(event.get("element"), (255, 255, 255))
-            self._popup(label, color, x)
+            self._popup(label, color, x, big=bool(event.get("crit") or event.get("weak")))
             if target == "enemy":
+                self.trail_wait["enemy"] = 0.3
                 self.shown_enemy_hp = max(0, self.shown_enemy_hp - event["amount"])
         elif kind == "heal":
             self._popup(f"+{event['amount']}", (130, 230, 140), x)
+            if target == "hero":
+                self._hit_bar("hero", event["amount"])
             if target == "enemy":
                 self.shown_enemy_hp = min(self.engine.enemy_max_hp, self.shown_enemy_hp + event["amount"])
         elif kind == "miss":
@@ -250,12 +275,82 @@ class BattleScene(BaseScene):
         if name:
             self.sfx(name)
 
-    def _popup(self, text, color, x):
-        self.popups.append({"text": text, "color": color, "x": x, "y": 186 - 30 * len(self.popups), "age": 0.0})
+    def _effects(self, event, x):
+        """Hit sparks, spell bursts and status flourishes for one playback event."""
+        kind, target = event["type"], event.get("target")
+        y = battle_fx.BODY
+        if kind == "damage":
+            element = event.get("element") or "none"
+            big = event.get("crit") or event.get("weak")
+            if target == "enemy":
+                self.fx.add(element if element in battle_fx.ELEMENTS else "slash", x, y)
+            else:
+                self.fx.add("claw", x, y)
+                self.hurt_flash = 0.3
+            self.fx.add("impact", x, y)
+            self.fx.sparks(x, y, battle_fx.COLORS.get(element, (255, 255, 255)), 16 if big else 8)
+            if big:
+                self.quake = 0.35
+        elif kind == "status_tick":
+            self.fx.add(event["status"], x, y)
+        elif kind == "heal":
+            self.fx.add("heal", x, y)
+        elif kind == "guard":
+            self.fx.add("guard", battle_fx.HERO_X, y)
+        elif kind == "status":
+            self.fx.add(event["status"], x, y)
+        elif kind == "level_up":
+            self.fx.add("level_up", battle_fx.HERO_X, y)
+        elif kind == "skill" and event.get("actor") == "hero":
+            self.fx.add("charge", battle_fx.HERO_X, y, battle_fx.COLORS.get(event.get("element"), None))
+        elif kind == "miss":
+            self.fx.add("miss", x, y)
+        elif kind == "defeat":
+            self.defeat_clock = 0.0
+            self.fx.shatter(battle_fx.ENEMY_X, y, ((255, 255, 255), (255, 236, 170), (220, 220, 240)))
+        elif kind == "phase":
+            self.quake = 0.7
+
+    def _hit_bar(self, side, change):
+        if side == "hero":
+            self.shown_hero_hp = max(0, min(self.game.field.max_hp, self.shown_hero_hp + change))
+            if change < 0:
+                self.trail_wait["hero"] = 0.3
+
+    def _drain_trails(self, dt):
+        """The white 'lost HP' strip waits a moment, then slides down to the real value."""
+        maxima = {"hero": self.game.field.max_hp, "enemy": self.engine.enemy_max_hp}
+        values = {"hero": self.shown_hero_hp, "enemy": self.shown_enemy_hp}
+        for side in self.trail:
+            if self.trail[side] <= values[side]:
+                self.trail[side] = float(values[side])
+                continue
+            step = dt
+            if self.trail_wait[side] > 0:
+                self.trail_wait[side] -= dt
+                if self.trail_wait[side] > 0:
+                    continue
+                step, self.trail_wait[side] = -self.trail_wait[side], 0.0
+            self.trail[side] = max(float(values[side]), self.trail[side] - max(1, maxima[side]) * 1.2 * step)
+
+    def enemy_alpha(self):
+        """255 while fighting; fades to 0 as the enemy is defeated."""
+        if self.defeat_clock is None:
+            return 255
+        return max(0, round(255 * (1 - self.defeat_clock / EVENT_TIME["defeat"])))
+
+    def hero_image(self):
+        field = self.game.field
+        return hero_sprite(field.weapon, field.armor, (80, 120), "right")
+
+    def _popup(self, text, color, x, big=False):
+        self.popups.append({"text": text, "color": color, "x": x, "y": 186 - 30 * len(self.popups), "age": 0.0,
+                            "big": big})
 
     def _finish_round(self):
         self.current = None
         self.shown_enemy_hp = max(0, self.engine.enemy_hp)
+        self.shown_hero_hp = self.game.field.hp
         self.mode = "done" if self.engine.result else "menu"
 
     # --- scene picking (used by draw and tests) ----------------------------------------
@@ -292,29 +387,44 @@ class BattleScene(BaseScene):
         return dx
 
     def draw(self, surface):
-        field = self.game.field
-        surface.blit(battle_art.backdrop(self.kind), (0, 0))
-        feet = battle_art.FEET_Y * 2
+        q = self.quake
+        offset = (round(6 * math.sin(self.clock * 70) * q / 0.35), round(4 * math.cos(self.clock * 55) * q / 0.35)) if q else (0, 0)
+        ox, oy = offset
+        if ox or oy:  # the edges show through while the arena shakes
+            surface.fill((20, 16, 18), (0, 0, surface.get_width(), 380))
+        surface.blit(battle_art.backdrop(self.kind, self.phase), offset)
+        feet = battle_art.FEET_Y * 2 + oy
         if self.engine.phase == 2:
             self._draw_dark_sky(surface)
-        hero = hero_sprite(field.weapon, field.armor, (80, 120))
-        hx = battle_art.HERO_SPOT * 2 - hero.get_width() // 2 + self._offset("hero", 1)
-        surface.blit(hero, (hx, feet - hero.get_height()))
-        if self.mode == "done" and self.engine.result == "win":
-            pass  # the defeated enemy is gone
-        else:
+        self.fx.draw_ground(surface, offset)
+        hero = self.hero_image()
+        if self.hurt_flash and int(self.hurt_flash * 30) % 2:
+            hero = hero.copy()
+            hero.fill((255, 120, 110, 0), special_flags=pygame.BLEND_RGBA_MAX)
+        breathe = round(math.sin(self.clock * 2.4) * 1.5)
+        hx = battle_art.HERO_SPOT * 2 - hero.get_width() // 2 + self._offset("hero", 1) + ox
+        surface.blit(hero, (hx, feet - hero.get_height() + breathe))
+        alpha = 0 if self.mode == "done" and self.engine.result == "win" else self.enemy_alpha()
+        if alpha:
             enemy, bob = enemy_idle(self.enemy["sprite"], self.enemy["size"], self.clock)
-            ex = battle_art.ENEMY_SPOT * 2 - enemy.get_width() // 2 + self._offset("enemy", -1)
+            ex = battle_art.ENEMY_SPOT * 2 - enemy.get_width() // 2 + self._offset("enemy", -1) + ox
             if self.engine.phase == 2:
                 self._draw_aura(surface, ex + enemy.get_width() // 2, feet + bob, enemy.get_height())
-            if self.shake["enemy"] and int(self.shake["enemy"] * 30) % 2:
+            if (self.shake["enemy"] and int(self.shake["enemy"] * 30) % 2) or alpha < 255:
                 enemy = enemy.copy()
                 enemy.fill((255, 255, 255, 0), special_flags=pygame.BLEND_RGBA_MAX)
-            surface.blit(enemy, (ex, feet - enemy.get_height() + 4 + bob))
+                if alpha < 255:
+                    enemy.fill((255, 255, 255, alpha), special_flags=pygame.BLEND_RGBA_MULT)
+            sink = 0 if alpha == 255 else round((255 - alpha) / 255 * 14)
+            surface.blit(enemy, (ex, feet - enemy.get_height() + 4 + bob + sink))
+        self.fx.draw(surface, offset)
+        battle_fx.draw_ambient(surface, self.kind, self.clock, night=self.phase == "night",
+                               rain=self.raining)
         self._draw_status_panels(surface)
         for popup in self.popups:
             alpha = 255 if popup["age"] < 0.6 else int(255 * (1 - (popup["age"] - 0.6) / 0.4))
-            font = self.game.font(36)
+            size = round(36 * battle_fx.popup_scale(popup["age"]) * (1.25 if popup.get("big") else 1))
+            font = self.game.font(size)
             image = font.render(popup["text"], True, popup["color"])
             edge = font.render(popup["text"], True, (36, 24, 22))
             y = popup["y"] - int(popup["age"] * 40)
@@ -352,14 +462,16 @@ class BattleScene(BaseScene):
         field, engine = self.game.field, self.engine
         ui.frame(surface, pygame.Rect(54, 24, 263, 104), "walnut")
         self.text(surface, f"수호자  Lv.{field.level}", (78, 38), 20)
-        shown_hp = 0 if engine.result == "lose" else field.hp  # field HP is already the post-wake value
-        self._bar(surface, 78, 70, 215, shown_hp, field.max_hp, self.game.colors["red"])
+        shown_hp = 0 if engine.result == "lose" else self.shown_hero_hp  # field HP is already the post-wake value
+        self._bar(surface, 78, 70, 215, shown_hp, field.max_hp, self.game.colors["red"],
+                  trail=0 if engine.result == "lose" else self.trail["hero"])
         self._bar(surface, 78, 90, 215, field.mp, field.max_mp, self.game.colors["blue"], 8)
         badges = [STATUS_NAMES[s] for s in engine.statuses["hero"]] + (["수호"] if engine.guarding else [])
         self._badges(surface, badges, (78, 104))
         ui.frame(surface, pygame.Rect(482, 24, 263, 104), "walnut")
         self.text(surface, self.enemy["name"], (506, 38), 20)
-        self._bar(surface, 506, 70, 215, self.shown_enemy_hp, engine.enemy_max_hp, self.game.colors["green"])
+        self._bar(surface, 506, 70, 215, self.shown_enemy_hp, engine.enemy_max_hp, self.game.colors["green"],
+                  trail=self.trail["enemy"])
         self._badges(surface, [STATUS_NAMES[s] for s in engine.statuses["enemy"]], (506, 92))
 
     def _badges(self, surface, names, pos):
@@ -422,8 +534,11 @@ class BattleScene(BaseScene):
         return xp_to_next(self.game.field.level)
 
     @staticmethod
-    def _bar(surface, x, y, width, value, maximum, color, height=14):
+    def _bar(surface, x, y, width, value, maximum, color, height=14, trail=0):
         pygame.draw.rect(surface, (55, 61, 73), (x, y, width, height))
+        lost = int(width * max(0, trail) / maximum) if maximum else 0
+        if lost:
+            pygame.draw.rect(surface, (250, 236, 214), (x, y, min(width, lost), height))
         fill = int(width * max(0, value) / maximum) if maximum else 0
         if fill:
             pygame.draw.rect(surface, color, (x, y, min(width, fill), height))
