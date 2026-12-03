@@ -1,11 +1,30 @@
-# HANDOVER — Chronicles of Pixel (v0.25.0)
+# HANDOVER — Chronicles of Pixel (v0.26.0)
 
 ## 현재 상태
-- **최신 릴리즈:** v0.25.0 (태그 `v0.25.0`)
-  - 릴리즈: https://github.com/csw94/RPG/releases/tag/v0.25.0 , https://github.com/csw94/Star/releases/tag/v0.25.0 (같은 로컬 빌드 `ChroniclesOfPixel.exe`를 `gh`로 두 곳에 올림)
+- **최신 릴리즈:** v0.26.0 (태그 `v0.26.0`)
+  - 릴리즈: https://github.com/csw94/RPG/releases/tag/v0.26.0 , https://github.com/csw94/Star/releases/tag/v0.26.0 (같은 로컬 빌드 `ChroniclesOfPixel.exe`를 `gh`로 두 곳에 올림)
   - 소스 저장소 `csw94/RPG`는 아직 공개(비공개 전환 보류). 배포용 공개 저장소 `csw94/Star`에는 README와 EXE 릴리즈만 있음. 절차는 CLAUDE.md 참고
   - 로컬 EXE `dist\ChroniclesOfPixel.exe`도 같은 태그로 빌드함
-- 테스트 424개 모두 통과: `.venv\Scripts\python.exe -m unittest discover -s tests`
+- 테스트 443개 모두 통과: `.venv\Scripts\python.exe -m unittest discover -s tests`
+
+## 요리 (v0.26.0)
+- 설계: 식사 버프 방식(사용자 선택). 요리 장소는 여관 로사. 기본 재료는 아이템이 아니라 재료값(골드 `fee`)으로 냄
+- 규칙(`gameplay/cooking.py`)
+  - `RECIPES` 9종: 생선 `fish`({물고기 id: 수}), `fee`, 효과 지속 `battles`(3~6), `bonus`(attack/defense 고정치, evasion %p)
+  - 물고기 9종이 모두 어떤 요리엔가 쓰임(테스트로 검사). 비싼 생선일수록 효과가 크고 길다
+  - `can_cook`/`cook`(생선·골드 차감, `field.meal` 설정, `recipes_cooked` 기록), `meal_bonus(field, stat)`
+  - 식사는 한 번에 하나. 새로 먹으면 바뀜
+- 연결
+  - `FieldScene.attack_power`/`defense_power`/`evasion`에 `meal_bonus`를 더함 → 전투·상태 화면에 자동 반영
+  - `BattleEngine._tally`(승리·패배·도망 모두)에서 `field.finish_meal_battle()` 호출. 0이 되면 메시지와 함께 사라짐
+    - 패배 후 "다시 도전"은 전투 전 스냅샷으로 돌아가므로 식사 횟수도 되돌아감
+  - 저장: `meal`({id, battles} 또는 None), `recipes_cooked`. 2회차에는 `recipes_cooked`만 이어짐
+  - 로사 대화의 `inn_offer` → `scenes/cooking_scene.py` `CookingScene`(장면 이름 `"inn_counter"`). 첫 줄이 "하룻밤 묵기"라 Enter 한 번이면 예전 숙박 확인창(`FieldScene.offer_inn_rest`)
+  - 로건은 이제 물고기를 자동으로 사지 않고 `ConfirmScene`으로 물어봄(아니오여도 상점은 열림). `ConfirmScene`에 `on_no` 추가
+  - 업적 `chef`(요리 9종 모두). 업적이 18개라 `StatusScene.achievement_cells()`가 줄 높이를 줄여 닫기 버튼 위에 맞춤(v0.25.0에서 17개일 때 마지막 줄이 닫기 버튼과 겹쳤던 문제도 해결)
+  - 기록 페이지: 공격력·방어력 내역에 장신구 방어력과 식사 보너스 표시, 현재 식사와 남은 전투 수 표시
+- 밸런스: `tools/balance_sim.py`에는 요리를 넣지 않음(선택 콘텐츠). 효과는 장신구 1개 수준(+3~+8)이고 전투 3~6번 한정
+- 테스트: `test_cooking`. `test_inn_apothecary`의 `talk_keeper`가 부엌 메뉴에서 Enter를 눌러 숙박으로 가도록 바뀜. `test_fishing`의 로건 판매 테스트를 확인창 방식으로 바꿈
 
 ## 낚시 (v0.25.0)
 - 규칙·데이터(`gameplay/fishing.py`, 그림 없음)
@@ -19,7 +38,7 @@
 - 연결
   - `FieldScene.try_fishing()`을 필드·마을 `_interact`의 마지막(다른 대상이 없을 때)에서 호출
   - 저장: `fish_bag`(팔기 전, 종류당 최대 `CREEL_CAP` 99), `fish_log`(누적 기록). 2회차에는 `fish_log`만 이어짐
-  - 로건에게 말을 걸면 `fish_bag`을 모두 팔고 대사에 금액 표시 → 상점 열림
+  - 로건에게 말을 걸면 `fish_bag`을 팔지 묻고(v0.26.0부터) → 상점 열림
   - 상태 화면 "낚시" 페이지(도감과 업적 사이). 탭 6개라 탭 버튼 폭을 줄임(`392 + index * 63`)
   - 업적 `angler`(10마리), `fish_master`(9종 모두). 조작법 화면에 낚시 줄 추가
 - 테스트: `test_fishing`. 페이지 순서가 바뀌어 `test_bestiary`, `test_achievements`의 페이지 이동 횟수를 고침
@@ -282,6 +301,7 @@
   - 2회차는 너무 쉬웠음. 그래서 `CYCLE_STEP`을 적 HP +160%, 받는 피해 +60%로 올림. 이제 2회차 최종 보스 승률은 약 75%
 
 ## 릴리즈 기록
+- **v0.26.0:** 요리 추가(여관 로사의 부엌, 생선 요리 9종, 다음 몇 번의 전투 동안 능력치 상승), 로건이 물고기를 팔기 전에 물어봄, 업적 화면 겹침 수정, 요리 업적 추가
 - **v0.25.0:** 낚시 추가(물고기 9종, 입질·바늘 멈추기 미니게임, 로건에게 판매), 상태 화면 낚시 페이지, 낚시 업적 2개
 - **v0.24.0:** 주인공 새 디자인(갑옷마다 옷 색 변화), 집마다 다른 모습(부품 조합), 비대칭 마을 배치, 새 게임 시작 연출(토미의 길 안내), 타이틀에서 세이브 삭제
 - **v0.23.0:** 여관·대장간·도서관·물약 상점 실내 추가(주인이 안에서 기다림), 밸런스 시뮬레이터에 강화·마나 물약·2회차 반영, 회차 난이도 상향
@@ -373,7 +393,9 @@
 - 선택 과제
   - 이번 그래픽 개편을 직접 플레이로 확인: 주인공 색감, 집 크기와 위치, 토미 연출 속도(`gameplay/intro.py`의 `RUN_SPEED`, `LEAD_SPEED`)
   - 다른 NPC나 필드에도 `PLACES`/`house_art` 방식이나 `input_locked` 연출 연결점을 재사용할 수 있음
-  - 낚시 후속: 직접 플레이로 난이도(`FISH`의 `zone`/`speed`, `BITE_WINDOW`) 확인, 물고기를 재료로 쓰는 요리 시스템, 낚시 관련 부탁
+  - 낚시 후속: 직접 플레이로 난이도(`FISH`의 `zone`/`speed`, `BITE_WINDOW`) 확인, 낚시 관련 부탁
+  - 요리 후속: 효과 수치 체감 확인(`RECIPES`), 적이 떨어뜨리는 재료(설계안 C), 요리를 밸런스 시뮬레이터에 반영
+  - `gameplay/equipment.py`에 `CONSUMABLES`가 같은 내용으로 두 번 정의돼 있음(동작에는 문제없음, 정리 대상)
   - 직접 플레이한 뒤의 피드백 반영: 소리 음량·곡 분위기(`SFX_VOLUME`, `MUSIC_VOLUME`, `MUSIC`), 난이도(`tools/balance_sim.py`로 다시 측정)
 
 ## 핵심 파일

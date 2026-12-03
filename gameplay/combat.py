@@ -278,6 +278,8 @@ class BattleEngine:
         stats = getattr(self.field, "stats", None)
         if stats is not None:
             stats[key] = stats.get(key, 0) + 1
+        if hasattr(self.field, "finish_meal_battle"):  # every ended battle uses up a meal charge
+            self.field.finish_meal_battle()
 
     def _check_phase(self, events):
         if self.enemy["id"] != "final_boss" or self.phase != 1 or self.enemy_hp > self.enemy_max_hp // 2:

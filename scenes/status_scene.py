@@ -275,20 +275,27 @@ class StatusScene(BaseScene):
         return rows
 
     # --- achievements page ------------------------------------------------------------
+    @staticmethod
+    def achievement_cells():
+        """Three columns; rows get shorter as achievements are added so they stay above 닫기."""
+        from gameplay.achievements import ACHIEVEMENTS
+        rows = -(-len(ACHIEVEMENTS) // 3)
+        pitch = min(82, (520 - 98) // rows)
+        return [pygame.Rect(40 + (i % 3) * 242, 98 + (i // 3) * pitch, 236, pitch - 6)
+                for i in range(len(ACHIEVEMENTS))]
+
     def _draw_achievements(self, surface):
         from gameplay.achievements import ACHIEVEMENTS
         colors, unlocked = self.game.colors, self.field.achievements
         self.text(surface, "업적", (210, 44), 28, colors["gold"], True)
         self.text(surface, f"달성 {len(unlocked)}/{len(ACHIEVEMENTS)}", (400, 80), 15, colors["cream"], True)
-        for index, (achievement_id, achievement) in enumerate(ACHIEVEMENTS.items()):
-            col, row = index % 3, index // 3
-            cell = pygame.Rect(40 + col * 242, 100 + row * 82, 236, 74)
+        for (achievement_id, achievement), cell in zip(ACHIEVEMENTS.items(), self.achievement_cells()):
             done = achievement_id in unlocked
             body = ui.frame(surface, cell, "parchment", done)
             star = self.game.font(22).render("★" if done else "·", True, (200, 150, 40) if done else ui.INK_SOFT)
             surface.blit(star, star.get_rect(center=(body.x + 18, body.centery)))
-            self._ink(surface, achievement["name"], (body.x + 36, body.y + 12), 15, soft=not done)
-            self._ink(surface, achievement["desc"], (body.x + 36, body.y + 36), 12, soft=True)
+            self._ink(surface, achievement["name"], (body.x + 36, body.centery - 20), 15, soft=not done)
+            self._ink(surface, achievement["desc"], (body.x + 36, body.centery + 4), 12, soft=True)
 
     # --- bestiary page ----------------------------------------------------------------
     def bestiary_rows(self):
@@ -463,15 +470,28 @@ class StatusScene(BaseScene):
         attack_detail = f"기본 {f.atk} + 무기 {weapon['attack'] + 3 * f.upgrades.get(f.weapon, 0)}"
         if accessory.get("attack"):
             attack_detail += f" + 장신구 {accessory['attack']}"
+        defense_detail = f"기본 {f.defense} + 방어구 {armor['defense'] + 2 * f.upgrades.get(f.armor, 0)}"
+        if accessory.get("defense"):
+            defense_detail += f" + 장신구 {accessory['defense']}"
+        from gameplay.cooking import meal_bonus
+        if meal_bonus(f, "attack"):
+            attack_detail += f" + 식사 {meal_bonus(f, 'attack')}"
+        if meal_bonus(f, "defense"):
+            defense_detail += f" + 식사 {meal_bonus(f, 'defense')}"
         for label, total, detail in (("공격력", f.attack_power, attack_detail),
-                                     ("방어력", f.defense_power,
-                                      f"기본 {f.defense} + 방어구 {armor['defense'] + 2 * f.upgrades.get(f.armor, 0)}")):
+                                     ("방어력", f.defense_power, defense_detail)):
             self._ink(surface, label, (card.x + 12, y), 15)
             self._ink(surface, str(total), (card.right - 12, y), 17, right=True)
             self._ink(surface, detail, (card.x + 12, y + 19), 12, soft=True)
             y += 42
         if f.evasion:
             self._ink(surface, f"회피 {f.evasion}%", (card.x + 12, y), 13, soft=True)
+            y += 20
+        if getattr(f, "meal", None):
+            from gameplay.cooking import RECIPES, bonus_text
+            recipe = RECIPES[f.meal["id"]]
+            self._ink(surface, f"식사: {recipe['name']} (전투 {f.meal['battles']}번 남음)", (card.x + 12, y), 12)
+            self._ink(surface, bonus_text(recipe["bonus"]), (card.x + 12, y + 16), 12, soft=True)
 
         # Right top: gear and items.
         gear = ui.frame(surface, pygame.Rect(286, 72, 474, 124), "parchment")

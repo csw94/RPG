@@ -9,13 +9,14 @@ from utils import ui
 class ConfirmScene(BaseScene):
     OPTIONS = ("예", "아니오")
 
-    def __init__(self, game, back, title, lines, on_yes):
+    def __init__(self, game, back, title, lines, on_yes, on_no=None):
         super().__init__(game)
         self.back = back
         self.back_name = game.scene_name
         self.title = title
         self.lines = list(lines)
         self.on_yes = on_yes
+        self.on_no = on_no
         self.choice = 1  # 아니오
 
     def handle_events(self, events):
@@ -39,6 +40,8 @@ class ConfirmScene(BaseScene):
         self.game.scene, self.game.scene_name = self.back, self.back_name
         if yes:
             self.on_yes()
+        elif self.on_no:
+            self.on_no()
 
     def update(self, dt):
         pass

@@ -20,6 +20,11 @@ def _fish():
     return FISH
 
 
+def _recipes():
+    from gameplay.cooking import RECIPES
+    return RECIPES
+
+
 def _books():
     from gameplay.library import BOOKS
     return BOOKS
@@ -58,6 +63,8 @@ ACHIEVEMENTS = {
                "check": lambda f: sum(getattr(f, "fish_log", {}).values()) >= 10},
     "fish_master": {"name": "물고기 박사", "desc": "모든 물고기를 낚아 보았다",
                     "check": lambda f: set(_fish()) <= set(getattr(f, "fish_log", {}))},
+    "chef": {"name": "졸린 곰의 미식가", "desc": "로사의 요리를 모두 맛보았다",
+             "check": lambda f: set(_recipes()) <= set(getattr(f, "recipes_cooked", ()))},
     "ng_plus": {"name": "다시 별빛 아래", "desc": "2회차 모험을 시작했다",
                 "check": lambda f: getattr(f, "cycle", 1) >= 2},
 }

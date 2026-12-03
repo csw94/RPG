@@ -161,7 +161,9 @@ class VillageScene(FieldScene):
             self._start_intro_talk()
 
     def dialogue_done(self, action):
-        if action == "intro_lead" and self.intro:
+        if action == "logan_fish":
+            self._offer_fish_sale()
+        elif action == "intro_lead" and self.intro:
             self.intro.finish_talk()
             self.quest_flags["intro_seen"] = 1
             self.input_locked = False
@@ -262,14 +264,28 @@ class VillageScene(FieldScene):
             advice = "처음이라면 동쪽 숲길부터 가 보게. 슬라임 정도는 녹슨 검으로도 충분하지."
         lines = ["어서 오게! 잡화상 로건일세.", advice]
         if self.fish_bag:
-            from gameplay.fishing import sale_value
-            count, earned = sum(self.fish_bag.values()), sale_value(self.fish_bag)
+            lines.insert(1, "오, 싱싱한 물고기로군! 팔 생각이면 내가 사 주지.")
+        self.show_dialogue(lines, action="logan_fish" if self.fish_bag else "open_shop")
+
+    def _offer_fish_sale(self):
+        """Logan asks before buying the creel: fish kept back can go to Rosa's kitchen."""
+        from gameplay.fishing import sale_value
+        from scenes.confirm_scene import ConfirmScene
+
+        count, earned = sum(self.fish_bag.values()), sale_value(self.fish_bag)
+
+        def sell():
             self.gold += earned
             self.fish_bag.clear()
             self.sfx("coin")
             self.game.save_game()
-            lines.insert(1, f"오, 싱싱한 물고기로군! {count}마리 모두 {earned}G에 사 주지.")
-        self.show_dialogue(lines, action="open_shop")
+            self.game.open_shop("logan")
+
+        self.game.scene = ConfirmScene(self.game, self, f"물고기 {count}마리를 {earned}G에 팔까요?",
+                                       ["팔지 않은 생선은 여관 로사에게 가져가 요리할 수 있습니다.",
+                                        "어느 쪽이든 고르고 나면 상점이 열립니다."],
+                                       sell, on_no=lambda: self.game.open_shop("logan"))
+        self.game.scene_name = "confirm"
 
     @staticmethod
     def _draw_shingles(surface, points, bounds, colors):

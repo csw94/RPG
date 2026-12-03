@@ -234,15 +234,34 @@ class FieldFishingTests(unittest.TestCase):
 
 
 class LoganBuysFishTests(unittest.TestCase):
-    def test_logan_buys_the_whole_creel(self):
-        bag = {"crucian": 2, "golden_carp": 1}
-        game, scene = at("village", 15, 15, "down", fish_bag=dict(bag), gold=10)
+    def talk_to_logan(self, **state):
+        game, scene = at("village", 15, 15, "down", **state)
         scene.player.update(x=float(scene.LOGAN[0]), y=float(scene.LOGAN[1] + 1))
         scene._interact()
+        finish_dialogue(scene)
+        return game, scene
+
+    def test_logan_asks_then_buys_the_whole_creel(self):
+        from scenes.confirm_scene import ConfirmScene
+        bag = {"crucian": 2, "golden_carp": 1}
+        game, scene = self.talk_to_logan(fish_bag=dict(bag), gold=10)
+        self.assertIsInstance(game.scene, ConfirmScene)
+        self.assertIn(str(sale_value(bag)), game.scene.title + " ".join(game.scene.lines))
+        game.scene.handle_events([key(pygame.K_LEFT), key(pygame.K_RETURN)])  # 예
         self.assertEqual(scene.gold, 10 + sale_value(bag))
         self.assertEqual(scene.fish_bag, {})
-        self.assertTrue(any("물고기" in line for line in scene.dialogue_lines))
-        finish_dialogue(scene)
+        self.assertEqual(game.shop, "logan")
+
+    def test_saying_no_keeps_the_fish_for_cooking(self):
+        bag = {"crucian": 2}
+        game, scene = self.talk_to_logan(fish_bag=dict(bag), gold=10)
+        game.scene.handle_events([key(pygame.K_RETURN)])  # 아니오 is the default
+        self.assertEqual(scene.fish_bag, bag)
+        self.assertEqual(scene.gold, 10)
+        self.assertEqual(game.shop, "logan")
+
+    def test_no_fish_goes_straight_to_the_shop(self):
+        game, scene = self.talk_to_logan(gold=10)
         self.assertEqual(game.shop, "logan")
 
 

@@ -22,6 +22,7 @@ TIPS = (
     "마르타 오두막·가렌 거처의 침대에서 쉬면 HP·MP가 모두 회복됩니다.",
     "약점 속성 기술은 1.5배 피해. 적의 저항 속성은 절반만 들어갑니다.",
     "전투에서 이기면 MP가 2 회복되고, 지면 바로 다시 도전할 수 있습니다.",
+    "낚은 생선을 여관 로사에게 가져가면 요리해 줍니다. 먹으면 몇 번의 전투 동안 강해집니다.",
 )
 
 
@@ -65,9 +66,9 @@ class HelpScene(BaseScene):
             label = self.game.font(16).render(keys, True, ui.PARCHMENT)
             surface.blit(label, label.get_rect(center=pill.center))
             surface.blit(self.game.font(16).render(action, True, ui.INK), (pill.right + 18, y + 1))
-        tips = ui.frame(surface, pygame.Rect(70, 396, 660, 120), "parchment")
-        surface.blit(self.game.font(17).render("모험 팁", True, ui.INK), (tips.x + 14, tips.y + 10))
+        tips = ui.frame(surface, pygame.Rect(70, 394, 660, 128), "parchment")
+        surface.blit(self.game.font(17).render("모험 팁", True, ui.INK), (tips.x + 14, tips.y + 6))
         for index, tip in enumerate(TIPS):
             surface.blit(self.game.font(14).render("· " + tip, True, ui.INK_SOFT),
-                         (tips.x + 14, tips.y + 38 + index * 22))
+                         (tips.x + 14, tips.y + 32 + index * 19))
         self.button(surface, self.close_rect(), "돌아가기", False, 18)

@@ -80,6 +80,9 @@ def talk_keeper(room):
     room._interact()
     while room.dialogue_lines:
         room._advance_dialogue()
+    from scenes.cooking_scene import CookingScene
+    if isinstance(room.game.scene, CookingScene):  # Rosa's counter: resting is the first row
+        room.game.scene.handle_events([key(pygame.K_RETURN)])
 
 
 class InnTests(unittest.TestCase):

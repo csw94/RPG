@@ -78,6 +78,12 @@ class FieldScene(BaseScene):
                          if key in FISH and int(value) > 0}
         self.fish_log = {key: int(value) for key, value in (state.get("fish_log") or {}).items()
                          if key in FISH and int(value) > 0}
+        # Cooking: the meal now in effect (recipe id, battles left) and every dish ever cooked.
+        from gameplay.cooking import RECIPES
+        meal = state.get("meal") or {}
+        self.meal = ({"id": meal["id"], "battles": int(meal.get("battles", 0))}
+                     if meal.get("id") in RECIPES and int(meal.get("battles", 0)) > 0 else None)
+        self.recipes_cooked = {key for key in state.get("recipes_cooked", ()) if key in RECIPES}
         self.gold = int(state.get("gold", 0))
         self.atk = int(state.get("atk", 15))
         self.defense = int(state.get("defense", state.get("def", 5)))
@@ -363,6 +369,7 @@ class FieldScene(BaseScene):
                 "items": dict(self.items), "upgrades": dict(self.upgrades),
                 "books_read": sorted(self.books_read),
                 "fish_bag": dict(self.fish_bag), "fish_log": dict(self.fish_log),
+                "meal": dict(self.meal) if self.meal else None, "recipes_cooked": sorted(self.recipes_cooked),
                 "hp": self.hp, "max_hp": self.max_hp,
                 "mp": self.mp, "max_mp": self.max_mp, "level": self.level, "xp": self.xp,
                 "potions": self.potions, "high_potions": self.high_potions, "gold": self.gold,
@@ -407,6 +414,13 @@ class FieldScene(BaseScene):
     def inn_rumour(self):
         return self.RUMOURS[int(self.play_time // 60) % len(self.RUMOURS)]
 
+    def offer_inn_rest(self):
+        from scenes.confirm_scene import ConfirmScene
+        self.game.scene = ConfirmScene(self.game, self, f"하룻밤 묵을까요? ({self.inn_price()}G)",
+                                       ["푹 자고 나면 HP와 MP가 모두 회복됩니다.",
+                                        f"가진 금화: {self.gold}G"], self.rest_at_inn)
+        self.game.scene_name = "confirm"
+
     def rest_at_inn(self):
         price = self.inn_price()
         if self.gold < price:
@@ -432,7 +446,8 @@ class FieldScene(BaseScene):
             return
         if name == "inn":
             self.show_dialogue(["여관 주인 로사: 어서 와요, 졸린 곰 여관이에요!",
-                                f"요즘 손님들 사이에 이런 소문이 돌아요. \"{self.inn_rumour()}\""],
+                                f"요즘 손님들 사이에 이런 소문이 돌아요. \"{self.inn_rumour()}\"",
+                                "생선을 가져오면 든든한 요리도 해 드려요. 먹으면 몇 번의 싸움 동안 힘이 나죠!"],
                                action="inn_offer")
             return
         if name == "smithy":
@@ -525,18 +540,31 @@ class FieldScene(BaseScene):
 
     @property
     def attack_power(self):
+        from gameplay.cooking import meal_bonus
         return (self.atk + self.weapon_info["attack"] + self.accessory_info.get("attack", 0)
-                + 3 * self.upgrades.get(self.weapon, 0))
+                + 3 * self.upgrades.get(self.weapon, 0) + meal_bonus(self, "attack"))
 
     @property
     def defense_power(self):
+        from gameplay.cooking import meal_bonus
         return (self.defense + self.armor_info["defense"] + self.accessory_info.get("defense", 0)
-                + 2 * self.upgrades.get(self.armor, 0))
+                + 2 * self.upgrades.get(self.armor, 0) + meal_bonus(self, "defense"))
 
     @property
     def evasion(self):
-        """Dodge chance in percent: the wind blessing plus any accessory."""
-        return self.evasion_bonus + self.accessory_info.get("evasion", 0)
+        """Dodge chance in percent: the wind blessing, any accessory and the current meal."""
+        from gameplay.cooking import meal_bonus
+        return self.evasion_bonus + self.accessory_info.get("evasion", 0) + meal_bonus(self, "evasion")
+
+    def finish_meal_battle(self):
+        """A battle ended: the meal has one fewer battle left (and may wear off)."""
+        if not self.meal:
+            return
+        self.meal["battles"] -= 1
+        if self.meal["battles"] <= 0:
+            from gameplay.cooking import RECIPES
+            self.message = f"{RECIPES[self.meal['id']]['name']}의 식사 효과가 끝났습니다."
+            self.meal = None
 
     @property
     def immunities(self):
@@ -637,11 +665,8 @@ class FieldScene(BaseScene):
         elif action == "open_apothecary":
             self.game.open_shop("mira")
         elif action == "inn_offer":
-            from scenes.confirm_scene import ConfirmScene
-            self.game.scene = ConfirmScene(self.game, self, f"하룻밤 묵을까요? ({self.inn_price()}G)",
-                                           ["푹 자고 나면 HP와 MP가 모두 회복됩니다.",
-                                            f"가진 금화: {self.gold}G"], self.rest_at_inn)
-            self.game.scene_name = "confirm"
+            from scenes.cooking_scene import CookingScene
+            self.game.scene, self.game.scene_name = CookingScene(self.game, self), "inn_counter"
         elif action == "final_boss":
             self.game.start_battle("final_boss")
         elif action == "epilogue":
