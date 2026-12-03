@@ -25,7 +25,7 @@ PALETTES = {  # sky, water, shore
 
 
 class FishingScene(BaseScene):
-    def __init__(self, game, field, rng=random):
+    def __init__(self, game, field, rng=random, contest=False):
         super().__init__(game)
         self.field = field
         self.rng = rng
@@ -33,6 +33,11 @@ class FishingScene(BaseScene):
         self.round = None
         self.settled = False
         self.message = ""
+        # Bram's contest: a fixed number of casts, catches released, then the standings.
+        from gameplay.contest import Contest
+        self.contest = Contest() if contest else None
+        self.standings = None
+        self.place = None
         self.cast()
 
     @property
@@ -58,6 +63,9 @@ class FishingScene(BaseScene):
                 self._press()
 
     def _press(self):
+        if self.standings is not None:  # results are up: back to the village
+            self._close()
+            return
         if self.round.finished:
             self.sfx("cursor")
             self.cast()
@@ -74,6 +82,9 @@ class FishingScene(BaseScene):
         if not self.round.finished or self.settled:
             return
         self.settled = True
+        if self.contest:
+            self._settle_contest()
+            return
         if self.round.state == "caught":
             fish = FISH[self.round.fish]
             from gameplay.cooking import learned_text
@@ -88,9 +99,37 @@ class FishingScene(BaseScene):
             self.sfx("miss")
             self.message = self.round.reason
 
+    def _settle_contest(self):
+        """A contest cast: score it (the fish goes back), and post the standings after the last one."""
+        caught = self.round.fish if self.round.state == "caught" else None
+        self.contest.record(caught)
+        if caught:
+            self.sfx("chest")
+            self.message = f"{FISH[caught]['name']}! +{FISH[caught]['price']}점 (놓아주었습니다)"
+        else:
+            self.sfx("miss")
+            self.message = self.round.reason
+        if not self.contest.finished:
+            self.message += f"  · 남은 기회 {self.contest.casts_left}번"
+            return
+        from gameplay.contest import award, prize_text
+        self.standings = self.contest.standings(self.rng)
+        self.place = next(index for index, row in enumerate(self.standings, 1) if row[2])
+        first_win = award(self.field, self.place, self.contest.score)
+        self.sfx("victory" if self.place == 1 else "confirm")
+        self.message = f"대회 종료! {self.place}등 · 상품 {prize_text(self.place)}"
+        if first_win:
+            self.message += " · 첫 우승 기념 고급 회복약 2개!"
+        self.game.save_game()
+
     def _close(self):
         self.sfx("cursor")
-        self.field.message = "낚싯대를 거뒀습니다."
+        if self.contest and self.standings is None:
+            self.field.message = "낚시 대회를 기권했습니다. 참가비는 돌려받지 못합니다."
+        elif self.contest:
+            self.field.message = f"낚시 대회 {self.place}등! 브람: 다음에도 또 오게."
+        else:
+            self.field.message = "낚싯대를 거뒀습니다."
         self.game.scene, self.game.scene_name = self.field, self.field.world
 
     def update(self, dt):
@@ -141,10 +180,43 @@ class FishingScene(BaseScene):
         self._draw_round(surface, colors)
         ui.frame(surface, pygame.Rect(20, 508, 620, 76), "parchment")
         surface.blit(self.game.font(18).render(self.message, True, ui.INK), (36, 522))
-        hint = "Space 다시 던지기 · ESC 그만하기" if self.round.finished else "Space 낚아채기 · ESC 그만하기"
+        if self.standings is not None:
+            hint = "Space 돌아가기"
+        elif self.contest:
+            hint = ("Space 다음 찌 던지기" if self.round.finished else "Space 낚아채기") + " · ESC 기권"
+        else:
+            hint = "Space 다시 던지기 · ESC 그만하기" if self.round.finished else "Space 낚아채기 · ESC 그만하기"
         surface.blit(self.game.font(14).render(hint, True, ui.INK_SOFT), (36, 554))
-        self.button(surface, self.close_rect(), "그만하기", False, 17)
-        self.text(surface, f"가방 속 물고기 {sum(self.field.fish_bag.values())}마리", (690, 24), 16, OUTLINE, True)
+        leave = "돌아가기" if self.standings is not None else "기권" if self.contest else "그만하기"
+        self.button(surface, self.close_rect(), leave, False, 17)
+        if self.contest:
+            self._draw_contest(surface)
+        else:
+            self.text(surface, f"가방 속 물고기 {sum(self.field.fish_bag.values())}마리", (690, 24), 16, OUTLINE, True)
+
+    def _draw_contest(self, surface):
+        from gameplay.contest import CASTS
+        banner = ui.frame(surface, pygame.Rect(470, 12, 316, 60), "parchment")
+        thrown = CASTS - self.contest.casts_left
+        surface.blit(self.game.font(17).render(f"낚시 대회  {thrown}/{CASTS}번째", True, ui.INK), (banner.x + 12, banner.y + 6))
+        surface.blit(self.game.font(15).render(f"점수 {self.contest.score}점", True, (60, 110, 60)),
+                     (banner.x + 12, banner.y + 28))
+        if self.standings is None:
+            return
+        card = ui.frame(surface, pygame.Rect(230, 90, 340, 220), "parchment", True)
+        title = self.game.font(22).render("대회 결과", True, ui.INK)
+        surface.blit(title, title.get_rect(midtop=(card.centerx, card.y + 10)))
+        for index, (name, score, hero) in enumerate(self.standings):
+            y = card.y + 50 + index * 36
+            color = (150, 96, 40) if hero else ui.INK
+            label = f"{index + 1}등  {name}"
+            surface.blit(self.game.font(18).render(label, True, color), (card.x + 30, y))
+            points = self.game.font(18).render(f"{score}점", True, color)
+            surface.blit(points, points.get_rect(topright=(card.right - 30, y)))
+            if index < 3:
+                pygame.draw.circle(surface, ((236, 196, 84), (196, 200, 210), (196, 130, 80))[index],
+                                   (card.x + 18, y + 10), 7)
+                pygame.draw.circle(surface, OUTLINE, (card.x + 18, y + 10), 7, 2)
 
     def _float_pos(self):
         state = self.round.state

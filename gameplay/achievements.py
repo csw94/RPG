@@ -65,6 +65,8 @@ ACHIEVEMENTS = {
                     "check": lambda f: set(_fish()) <= set(getattr(f, "fish_log", {}))},
     "chef": {"name": "졸린 곰의 미식가", "desc": "로사의 요리를 모두 맛보았다",
              "check": lambda f: set(_recipes()) <= set(getattr(f, "recipes_cooked", ()))},
+    "contest_champion": {"name": "연못의 챔피언", "desc": "낚시 대회에서 우승했다",
+                         "check": lambda f: getattr(f, "contest_wins", 0) >= 1},
     "ng_plus": {"name": "다시 별빛 아래", "desc": "2회차 모험을 시작했다",
                 "check": lambda f: getattr(f, "cycle", 1) >= 2},
 }

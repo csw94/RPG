@@ -60,6 +60,11 @@ def pick_fish(world, rng=random):
     return rng.choices(pool, weights=[FISH[f]["weight"] for f in pool])[0]
 
 
+def catch_chance(fish_id):
+    """How often a steady player lands a bite: near-certain for common fish, ~50% for the rarest."""
+    return min(0.95, max(0.3, 0.25 + FISH[fish_id]["zone"] * 2.2))
+
+
 def sale_value(bag):
     return sum(FISH[fish_id]["price"] * count for fish_id, count in bag.items() if fish_id in FISH)
 

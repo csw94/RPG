@@ -247,10 +247,33 @@ class VillageScene(FieldScene):
         """Bram's requests come one after another; small talk once all three are done."""
         from gameplay.quests import ANGLER_CHAIN
         pending = next((q for q in ANGLER_CHAIN if self.sub_quests[q]["status"] != "COMPLETED"), None)
-        if pending:
+        contest_open = self.sub_quests[ANGLER_CHAIN[0]]["status"] == "COMPLETED"
+        if pending and (self.quest_due(pending) or not contest_open):
             self._offer_sidequest(pending)
         else:
-            self.show_dialogue(self.RESIDENTS["angler"]["lines"])
+            self._offer_contest()
+
+    def _offer_contest(self):
+        """Bram's contest: pay the fee, five casts at the pond against three rivals."""
+        from gameplay.contest import CASTS, ENTRY_FEE, RIVALS, prize_text
+        from scenes.confirm_scene import ConfirmScene
+        from scenes.fishing_scene import FishingScene
+
+        def enter():
+            if self.gold < ENTRY_FEE:
+                self.show_dialogue([f"낚시꾼 브람: 참가비 {ENTRY_FEE}G가 모자라구먼. 다음에 오게."])
+                return
+            self.gold -= ENTRY_FEE
+            self.game.scene, self.game.scene_name = FishingScene(self.game, self, contest=True), "fishing"
+
+        rivals = " · ".join(rival["name"] for rival in RIVALS)
+        record = f"내 최고 기록 {self.contest_best}점 · 우승 {self.contest_wins}회" if self.contest_best else "아직 참가한 적 없음"
+        self.game.scene = ConfirmScene(self.game, self, f"낚시 대회에 나갈까요? (참가비 {ENTRY_FEE}G)",
+                                       [f"찌를 {CASTS}번 던져 낚은 물고기 값의 합으로 겨룹니다. (물고기는 놓아줌)",
+                                        f"상대: {rivals}",
+                                        f"1등 {prize_text(1)} · 2등 {prize_text(2)} · 3등 {prize_text(3)}",
+                                        record], enter)
+        self.game.scene_name = "confirm"
 
     def _residents(self):
         """Residents at their usual spots; Tomi is away while the opening has him at the chief's."""

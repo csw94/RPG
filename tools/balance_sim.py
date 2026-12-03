@@ -24,7 +24,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from gameplay.combat import SKILLS, BattleEngine
 from gameplay.cooking import RECIPES, can_cook, cook
-from gameplay.fishing import FISH, pick_fish
+from gameplay.fishing import FISH, catch_chance, pick_fish
 from gameplay.enemies import ENEMIES
 from gameplay.equipment import ARMORS
 from gameplay.world_data import FIELD_ROUTES
@@ -108,11 +108,6 @@ def shop(f):
 # --- fishing and cooking (--cook) -------------------------------------------------------
 CASTS_PER_REGION = 6
 BOSS_STATUS = {"shrine_fire": "burn", "shrine_ice": "stun"}  # statuses a boss inflicts
-
-
-def catch_chance(fish_id):
-    """A fair player lands most common fish; narrow-zone rare fish about half the time."""
-    return min(0.95, max(0.3, 0.25 + FISH[fish_id]["zone"] * 2.2))
 
 
 def go_fishing(f, worlds, casts, rng):

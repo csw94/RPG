@@ -1,11 +1,23 @@
-# HANDOVER — Chronicles of Pixel (v0.30.0)
+# HANDOVER — Chronicles of Pixel (v0.31.0)
 
 ## 현재 상태
-- **최신 릴리즈:** v0.30.0 (태그 `v0.30.0`)
-  - 릴리즈: https://github.com/csw94/RPG/releases/tag/v0.30.0 , https://github.com/csw94/Star/releases/tag/v0.30.0 (같은 로컬 빌드 `ChroniclesOfPixel.exe`를 `gh`로 두 곳에 올림)
+- **최신 릴리즈:** v0.31.0 (태그 `v0.31.0`)
+  - 릴리즈: https://github.com/csw94/RPG/releases/tag/v0.31.0 , https://github.com/csw94/Star/releases/tag/v0.31.0 (같은 로컬 빌드 `ChroniclesOfPixel.exe`를 `gh`로 두 곳에 올림)
   - 소스 저장소 `csw94/RPG`는 아직 공개(비공개 전환 보류). 배포용 공개 저장소 `csw94/Star`에는 README와 EXE 릴리즈만 있음. 절차는 CLAUDE.md 참고
   - 로컬 EXE `dist\ChroniclesOfPixel.exe`도 같은 태그로 빌드함
-- 테스트 487개 모두 통과: `.venv\Scripts\python.exe -m unittest discover -s tests`
+- 테스트 502개 모두 통과: `.venv\Scripts\python.exe -m unittest discover -s tests`
+
+## 낚시 대회 (v0.31.0)
+- 설계: 설계안 C(라이벌 순위, 사용자 선택). 규칙은 `gameplay/contest.py`
+  - 참가비 `ENTRY_FEE` 20G, 찌 `CASTS` 5번, 점수는 낚은 물고기 값의 합. 물고기는 놓아줌(가방·도감에 안 들어감)
+  - 라이벌 `RIVALS`: 토미(0.45)·로건(0.7)·하른(0.95). `rival_score`는 마을 연못 물고기를 `catch_chance × skill`로 낚는 시뮬레이션. 동점은 주인공 승
+  - 상품 `PRIZES` 1등 60G / 2등 30G / 3등 10G, 첫 우승 `FIRST_WIN_BONUS` 고급 회복약 2
+  - 측정(5000회): 안정적인 플레이어 1등 51%·2등 34%·3등 13%·4등 2%. 대회당 평균 +약 22G(참가비 제외)라 돈벌이 수단이 되지 않음
+- 진입: `VillageScene._interact_angler` → 보고할 부탁이 있거나 첫 부탁 전이면 부탁, 아니면 `_offer_contest`(ConfirmScene)
+- 진행: `FishingScene(contest=True)` → `_settle_contest`, 결과 카드 `_draw_contest`. ESC는 기권(참가비 환불 없음)
+- 기록: `contest_best`, `contest_wins` 저장·NG+ 유지, 낚시 탭 하단 표시. 업적 `contest_champion`(연못의 챔피언)
+- `catch_chance`를 `tools/balance_sim.py`에서 `gameplay/fishing.py`로 옮김(시뮬레이터는 import)
+- 테스트: `test_fishing_contest`
 
 ## 낚시꾼 브람의 연속 부탁 (v0.30.0)
 - 설계: 설계안 A(연못가 낚시꾼 NPC 연속 부탁, 사용자 선택)
@@ -362,6 +374,7 @@
   - 2회차는 너무 쉬웠음. 그래서 `CYCLE_STEP`을 적 HP +160%, 받는 피해 +60%로 올림. 이제 2회차 최종 보스 승률은 약 75%
 
 ## 릴리즈 기록
+- **v0.31.0:** 브람의 낚시 대회(참가비 20G, 5번 던져 라이벌 3명과 순위 경쟁, 등수별 상품·첫 우승 보너스), 업적 연못의 챔피언
 - **v0.30.0:** 연못가 낚시꾼 브람의 연속 부탁 3개(붕어·금빛 잉어 건네기, 물고기 6종), 보상 장신구 명인의 찌(낚시 초록 칸 +40%)
 - **v0.29.0:** 레시피 해금 추가(필요한 생선·재료를 모두 한 번씩 얻으면 새 요리 공개, 잠긴 요리는 ???와 힌트 표시)
 - **v0.28.0:** 도감에 적이 떨어뜨리는 요리 재료 표시(처치한 적만 공개)

@@ -89,6 +89,8 @@ class FieldScene(BaseScene):
         self.meal = ({"id": meal["id"], "battles": int(meal.get("battles", 0))}
                      if meal.get("id") in RECIPES and int(meal.get("battles", 0)) > 0 else None)
         self.recipes_cooked = {key for key in state.get("recipes_cooked", ()) if key in RECIPES}
+        self.contest_best = int(state.get("contest_best", 0))  # Bram's fishing contest
+        self.contest_wins = int(state.get("contest_wins", 0))
         # Recipes Rosa knows; older saves learn whatever their records already allow, silently.
         from gameplay.cooking import learn_recipes
         self.recipes_unlocked = {key for key in state.get("recipes_unlocked", ()) if key in RECIPES}
@@ -380,6 +382,7 @@ class FieldScene(BaseScene):
                 "fish_bag": dict(self.fish_bag), "fish_log": dict(self.fish_log),
                 "ingredients": dict(self.ingredients), "ingredient_log": sorted(self.ingredient_log),
                 "recipes_unlocked": sorted(self.recipes_unlocked),
+                "contest_best": self.contest_best, "contest_wins": self.contest_wins,
                 "meal": dict(self.meal) if self.meal else None, "recipes_cooked": sorted(self.recipes_cooked),
                 "hp": self.hp, "max_hp": self.max_hp,
                 "mp": self.mp, "max_mp": self.max_mp, "level": self.level, "xp": self.xp,

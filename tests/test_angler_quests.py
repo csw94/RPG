@@ -109,8 +109,9 @@ class ChainTests(unittest.TestCase):
         talk_to_angler(scene)
         self.assertEqual(status(scene, third), "COMPLETED")
         self.assertIn("master_float", scene.owned_accessories)
-        lines = talk_to_angler(scene)
-        self.assertTrue(lines)  # small talk once everything is done
+        talk_to_angler(scene)  # with every request done, Bram offers his fishing contest
+        from scenes.confirm_scene import ConfirmScene
+        self.assertIsInstance(scene.game.scene, ConfirmScene)
 
     def test_hand_in_progress_follows_the_bag(self):
         first = ANGLER_CHAIN[0]

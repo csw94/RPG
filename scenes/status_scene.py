@@ -413,8 +413,9 @@ class StatusScene(BaseScene):
                     self._ink(surface, text, (body.x + 12, body.y + 66 + line * 18), 12, soft=True)
                 if row["carried"]:
                     self._ink(surface, f"가방에 {row['carried']}마리", (body.x + 12, body.bottom - 22), 12)
-        self.text(surface, "물가에서 스페이스로 낚시 · 물고기는 잡화상 로건이 사 줍니다", (400, 502), 13,
-                  colors["muted"], True)
+        best, wins = getattr(self.field, "contest_best", 0), getattr(self.field, "contest_wins", 0)
+        footer = f"낚시 대회 최고 {best}점 · 우승 {wins}회" if best else "마을 연못의 낚시꾼 브람이 낚시 대회를 엽니다"
+        self.text(surface, footer + " · 물고기는 잡화상 로건이 사 줍니다", (400, 502), 13, colors["muted"], True)
 
     # --- map page ---------------------------------------------------------------------
     def map_rect(self):
