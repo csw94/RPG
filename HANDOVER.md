@@ -1,11 +1,28 @@
-# HANDOVER — Chronicles of Pixel (v0.24.0)
+# HANDOVER — Chronicles of Pixel (v0.25.0)
 
 ## 현재 상태
-- **최신 릴리즈:** v0.24.0 (태그 `v0.24.0`)
-  - 릴리즈: https://github.com/csw94/RPG/releases/tag/v0.24.0 , https://github.com/csw94/Star/releases/tag/v0.24.0 (같은 로컬 빌드 `ChroniclesOfPixel.exe`를 `gh`로 두 곳에 올림)
+- **최신 릴리즈:** v0.25.0 (태그 `v0.25.0`)
+  - 릴리즈: https://github.com/csw94/RPG/releases/tag/v0.25.0 , https://github.com/csw94/Star/releases/tag/v0.25.0 (같은 로컬 빌드 `ChroniclesOfPixel.exe`를 `gh`로 두 곳에 올림)
   - 소스 저장소 `csw94/RPG`는 아직 공개(비공개 전환 보류). 배포용 공개 저장소 `csw94/Star`에는 README와 EXE 릴리즈만 있음. 절차는 CLAUDE.md 참고
   - 로컬 EXE `dist\ChroniclesOfPixel.exe`도 같은 태그로 빌드함
-- 테스트 399개 모두 통과: `.venv\Scripts\python.exe -m unittest discover -s tests`
+- 테스트 424개 모두 통과: `.venv\Scripts\python.exe -m unittest discover -s tests`
+
+## 낚시 (v0.25.0)
+- 규칙·데이터(`gameplay/fishing.py`, 그림 없음)
+  - `FISH` 9종: 사는 곳 `worlds`, 값 `price`, 초록 칸 너비 `zone`(0~1), 바늘 속도 `speed`, 입질 빈도 `weight`, 그림 색 `colors`
+  - 낚시터는 `village`(연못), `field`(호수·강), `field_east`(숲 연못), `field_north`(얼음호수 `ice`). 용암은 안 됨
+  - `spot_ahead(field)`: 바라보는 방향 0.75~1칸 앞이 물/얼음이면 그 타일
+  - `FishingRound`: wait → bite(`BITE_WINDOW` 0.9초) → reel → caught/escaped. 기다리는 중에 누르면 달아남
+- 화면(`scenes/fishing_scene.py` `FishingScene`, 장면 이름 `"fishing"`, 음악은 그대로 유지)
+  - 결과는 `settle()`에서 한 번만 반영(`field.add_fish`, 저장). 끝난 뒤 스페이스로 다시 던지기, ESC로 필드 복귀
+  - 물고기 그림은 `utils/fish_art.py` `draw_fish`(도형으로 그림, 실루엣 지원)
+- 연결
+  - `FieldScene.try_fishing()`을 필드·마을 `_interact`의 마지막(다른 대상이 없을 때)에서 호출
+  - 저장: `fish_bag`(팔기 전, 종류당 최대 `CREEL_CAP` 99), `fish_log`(누적 기록). 2회차에는 `fish_log`만 이어짐
+  - 로건에게 말을 걸면 `fish_bag`을 모두 팔고 대사에 금액 표시 → 상점 열림
+  - 상태 화면 "낚시" 페이지(도감과 업적 사이). 탭 6개라 탭 버튼 폭을 줄임(`392 + index * 63`)
+  - 업적 `angler`(10마리), `fish_master`(9종 모두). 조작법 화면에 낚시 줄 추가
+- 테스트: `test_fishing`. 페이지 순서가 바뀌어 `test_bestiary`, `test_achievements`의 페이지 이동 횟수를 고침
 
 ## 그래픽 개편·시작 연출·세이브 삭제 (v0.24.0)
 - 주인공 새 디자인(`utils/pixel_art.py`)
@@ -265,6 +282,7 @@
   - 2회차는 너무 쉬웠음. 그래서 `CYCLE_STEP`을 적 HP +160%, 받는 피해 +60%로 올림. 이제 2회차 최종 보스 승률은 약 75%
 
 ## 릴리즈 기록
+- **v0.25.0:** 낚시 추가(물고기 9종, 입질·바늘 멈추기 미니게임, 로건에게 판매), 상태 화면 낚시 페이지, 낚시 업적 2개
 - **v0.24.0:** 주인공 새 디자인(갑옷마다 옷 색 변화), 집마다 다른 모습(부품 조합), 비대칭 마을 배치, 새 게임 시작 연출(토미의 길 안내), 타이틀에서 세이브 삭제
 - **v0.23.0:** 여관·대장간·도서관·물약 상점 실내 추가(주인이 안에서 기다림), 밸런스 시뮬레이터에 강화·마나 물약·2회차 반영, 회차 난이도 상향
 - **v0.22.0:** 가방 페이지(B 키). 필드에서 물약 사용, 어디서든 장비 교체, 장신구 해제, 아이템 상세 정보
@@ -355,6 +373,7 @@
 - 선택 과제
   - 이번 그래픽 개편을 직접 플레이로 확인: 주인공 색감, 집 크기와 위치, 토미 연출 속도(`gameplay/intro.py`의 `RUN_SPEED`, `LEAD_SPEED`)
   - 다른 NPC나 필드에도 `PLACES`/`house_art` 방식이나 `input_locked` 연출 연결점을 재사용할 수 있음
+  - 낚시 후속: 직접 플레이로 난이도(`FISH`의 `zone`/`speed`, `BITE_WINDOW`) 확인, 물고기를 재료로 쓰는 요리 시스템, 낚시 관련 부탁
   - 직접 플레이한 뒤의 피드백 반영: 소리 음량·곡 분위기(`SFX_VOLUME`, `MUSIC_VOLUME`, `MUSIC`), 난이도(`tools/balance_sim.py`로 다시 측정)
 
 ## 핵심 파일

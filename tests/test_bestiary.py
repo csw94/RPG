@@ -77,10 +77,10 @@ class PageTests(unittest.TestCase):
         game, _ = hero()
         status = StatusScene(game)
         seen = [status.page]
-        for _ in range(3):
+        for _ in range(4):
             status.handle_events([key(pygame.K_RIGHT)])
             seen.append(status.page)
-        self.assertEqual(seen, ["record", "map", "bestiary", "achievements"])
+        self.assertEqual(seen, ["record", "map", "bestiary", "fishing", "achievements"])
         status.handle_events([key(pygame.K_RIGHT), key(pygame.K_LEFT)])
         self.assertEqual(status.page, "achievements")
 

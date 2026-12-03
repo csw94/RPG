@@ -94,7 +94,7 @@ class ScreenTests(unittest.TestCase):
     def test_status_has_an_achievement_page(self):
         game, field = hero(achievements=["first_win", "ending"])
         status = StatusScene(game)
-        for _ in range(3):
+        for _ in range(4):
             status.handle_events([key(pygame.K_RIGHT)])
         self.assertEqual(status.page, "achievements")
         status.draw(pygame.Surface((800, 600)))

@@ -231,6 +231,8 @@ class VillageScene(FieldScene):
             else:
                 self.show_dialogue(["광장 주민: 동쪽 숲길이 가장 순해요. 서쪽 협곡과 남쪽 화산은 조심하세요.",
                                     "지치면 마르타 할머니 오두막 침대에서 쉬어 가세요. 공짜랍니다!"])
+        elif self.try_fishing():
+            pass
         else:
             self.message = "\uc8fc\ubcc0\uc5d0\ub294 \uc0c1\ud638\uc791\uc6a9\ud560 \ub300\uc0c1\uc774 \uc5c6\uc2b5\ub2c8\ub2e4."
 
@@ -258,7 +260,16 @@ class VillageScene(FieldScene):
             advice = "바위 골렘은 단단하니 좋은 무기를, 화염 리자드맨은 화력이 세니 갑옷을 챙기게."
         else:
             advice = "처음이라면 동쪽 숲길부터 가 보게. 슬라임 정도는 녹슨 검으로도 충분하지."
-        self.show_dialogue(["어서 오게! 잡화상 로건일세.", advice], action="open_shop")
+        lines = ["어서 오게! 잡화상 로건일세.", advice]
+        if self.fish_bag:
+            from gameplay.fishing import sale_value
+            count, earned = sum(self.fish_bag.values()), sale_value(self.fish_bag)
+            self.gold += earned
+            self.fish_bag.clear()
+            self.sfx("coin")
+            self.game.save_game()
+            lines.insert(1, f"오, 싱싱한 물고기로군! {count}마리 모두 {earned}G에 사 주지.")
+        self.show_dialogue(lines, action="open_shop")
 
     @staticmethod
     def _draw_shingles(surface, points, bounds, colors):

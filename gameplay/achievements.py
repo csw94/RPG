@@ -15,6 +15,11 @@ def _flags(field):
     return field.quest_flags
 
 
+def _fish():
+    from gameplay.fishing import FISH
+    return FISH
+
+
 def _books():
     from gameplay.library import BOOKS
     return BOOKS
@@ -49,6 +54,10 @@ ACHIEVEMENTS = {
              "check": lambda f: f.gold >= 1000},
     "scholar": {"name": "도서관의 학자", "desc": "도서관의 책을 모두 읽었다",
                 "check": lambda f: set(_books()) <= set(getattr(f, "books_read", ()))},
+    "angler": {"name": "강태공", "desc": "물고기를 10마리 낚았다",
+               "check": lambda f: sum(getattr(f, "fish_log", {}).values()) >= 10},
+    "fish_master": {"name": "물고기 박사", "desc": "모든 물고기를 낚아 보았다",
+                    "check": lambda f: set(_fish()) <= set(getattr(f, "fish_log", {}))},
     "ng_plus": {"name": "다시 별빛 아래", "desc": "2회차 모험을 시작했다",
                 "check": lambda f: getattr(f, "cycle", 1) >= 2},
 }

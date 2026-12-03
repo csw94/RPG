@@ -72,6 +72,12 @@ class FieldScene(BaseScene):
         # Newer consumables (mana potions, antidotes, elixirs); potions keep their own fields.
         self.items = {key: int(value) for key, value in (state.get("items") or {}).items()
                       if key in CONSUMABLES and "attr" not in CONSUMABLES[key] and int(value) > 0}
+        # Fishing: fish carried until Logan buys them, and every fish ever landed.
+        from gameplay.fishing import CREEL_CAP, FISH
+        self.fish_bag = {key: min(CREEL_CAP, int(value)) for key, value in (state.get("fish_bag") or {}).items()
+                         if key in FISH and int(value) > 0}
+        self.fish_log = {key: int(value) for key, value in (state.get("fish_log") or {}).items()
+                         if key in FISH and int(value) > 0}
         self.gold = int(state.get("gold", 0))
         self.atk = int(state.get("atk", 15))
         self.defense = int(state.get("defense", state.get("def", 5)))
@@ -356,6 +362,7 @@ class FieldScene(BaseScene):
                 "bestiary": dict(self.bestiary), "achievements": sorted(self.achievements),
                 "items": dict(self.items), "upgrades": dict(self.upgrades),
                 "books_read": sorted(self.books_read),
+                "fish_bag": dict(self.fish_bag), "fish_log": dict(self.fish_log),
                 "hp": self.hp, "max_hp": self.max_hp,
                 "mp": self.mp, "max_mp": self.max_mp, "level": self.level, "xp": self.xp,
                 "potions": self.potions, "high_potions": self.high_potions, "gold": self.gold,
@@ -472,6 +479,21 @@ class FieldScene(BaseScene):
         self.game.save_game()
         parts = ([f"HP +{healed}"] if healed else []) + ([f"MP +{restored}"] if restored else [])
         return True, f"{info['name']} 사용: " + ", ".join(parts)
+
+    def add_fish(self, fish_id):
+        from gameplay.fishing import CREEL_CAP
+        self.fish_log[fish_id] = self.fish_log.get(fish_id, 0) + 1
+        self.fish_bag[fish_id] = min(CREEL_CAP, self.fish_bag.get(fish_id, 0) + 1)
+
+    def try_fishing(self):
+        """Cast into the water the hero faces. Returns False when there is no water ahead."""
+        from gameplay.fishing import spot_ahead
+        if not spot_ahead(self):
+            return False
+        from scenes.fishing_scene import FishingScene
+        self.sfx("confirm")
+        self.game.scene, self.game.scene_name = FishingScene(self.game, self), "fishing"
+        return True
 
     def unequip_accessory(self):
         self.accessory = None
@@ -878,6 +900,8 @@ class FieldScene(BaseScene):
                 self.message = "달빛 약초입니다. 마르타의 부탁을 받고 채집할 수 있습니다."
         elif self.world == "field" and (px - 12) ** 2 + (py - 1) ** 2 <= 1.25:
             self.game.enter_world("village", (12, 14))
+        elif self.try_fishing():
+            pass
         else:
             self.message = "\uc8fc\ubcc0\uc5d0\ub294 \uc0c1\ud638\uc791\uc6a9\ud560 \ub300\uc0c1\uc774 \uc5c6\uc2b5\ub2c8\ub2e4."
 

@@ -1,0 +1,209 @@
+"""The fishing screen: cast, wait for the float to dip, strike, then stop the needle in the green zone."""
+
+import math
+import random
+
+import pygame
+
+from gameplay.fishing import BITE_WINDOW, FISH, FishingRound, pick_fish
+from scenes.base_scene import BaseScene
+from utils import ui
+from utils.fish_art import OUTLINE, draw_fish
+from utils.pixel_art import hero_sprite
+
+ACTION_KEYS = (pygame.K_SPACE, pygame.K_RETURN, pygame.K_z)
+BACK_KEYS = (pygame.K_ESCAPE, pygame.K_BACKSPACE)
+BAR = pygame.Rect(150, 452, 500, 26)
+FLOAT_AT = (520, 330)
+WATERLINE = 300
+PALETTES = {  # sky, water, shore
+    "village": ((150, 200, 232), (72, 136, 186), (110, 150, 84)),
+    "field": ((156, 206, 236), (66, 128, 180), (104, 146, 80)),
+    "field_east": ((140, 190, 200), (56, 116, 140), (78, 122, 68)),
+    "field_north": ((196, 214, 232), (120, 170, 210), (232, 238, 246)),
+}
+
+
+class FishingScene(BaseScene):
+    def __init__(self, game, field, rng=random):
+        super().__init__(game)
+        self.field = field
+        self.rng = rng
+        self.clock = 0.0
+        self.round = None
+        self.settled = False
+        self.message = ""
+        self.cast()
+
+    @property
+    def frozen(self):
+        return self.field.world == "field_north"
+
+    def cast(self):
+        self.round = FishingRound(pick_fish(self.field.world, self.rng), self.rng)
+        self.settled = False
+        self.message = "찌를 던졌습니다... 찌가 움직이면 바로 스페이스!"
+
+    # --- input ------------------------------------------------------------------------
+    def handle_events(self, events):
+        for event in events:
+            pressed = event.type == pygame.KEYDOWN and event.key in ACTION_KEYS
+            clicked = event.type == pygame.MOUSEBUTTONDOWN and event.button == 1
+            if event.type == pygame.KEYDOWN and event.key in BACK_KEYS:
+                self._close()
+            elif clicked and self.close_rect().collidepoint(event.pos):
+                self._close()
+            elif pressed or clicked:
+                self._press()
+
+    def _press(self):
+        if self.round.finished:
+            self.sfx("cursor")
+            self.cast()
+            return
+        before = self.round.state
+        self.round.press()
+        if before == "bite" and self.round.state == "reel":
+            self.sfx("hit")
+            self.message = "걸렸다! 바늘이 초록 칸에 왔을 때 스페이스!"
+        self.settle()
+
+    def settle(self):
+        """Book the result of a finished cast exactly once."""
+        if not self.round.finished or self.settled:
+            return
+        self.settled = True
+        if self.round.state == "caught":
+            fish = FISH[self.round.fish]
+            first = self.round.fish not in self.field.fish_log
+            self.field.add_fish(self.round.fish)
+            self.sfx("chest")
+            self.message = f"{fish['name']}을(를) 낚았습니다! ({fish['price']}G)" + ("  · 새로운 물고기!" if first else "")
+            self.game.save_game()
+        else:
+            self.sfx("miss")
+            self.message = self.round.reason
+
+    def _close(self):
+        self.sfx("cursor")
+        self.field.message = "낚싯대를 거뒀습니다."
+        self.game.scene, self.game.scene_name = self.field, self.field.world
+
+    def update(self, dt):
+        self.clock += dt
+        before = self.round.state
+        self.round.update(dt)
+        if before == "wait" and self.round.state == "bite":
+            self.sfx("talk")
+            self.message = "입질이다! 지금 스페이스!"
+        self.settle()
+
+    @staticmethod
+    def close_rect():
+        return pygame.Rect(660, 540, 120, 36)
+
+    # --- drawing ----------------------------------------------------------------------
+    def draw(self, surface):
+        colors = self.game.colors
+        sky, water, shore = PALETTES.get(self.field.world, PALETTES["field"])
+        width = surface.get_width()
+        surface.fill(sky)
+        far = tuple(max(0, c - 40) for c in shore) if not self.frozen else (176, 196, 214)
+        pygame.draw.rect(surface, far, (0, WATERLINE - 14, width, 14))
+        for x in range(300, width + 30, 34):  # a far tree line across the water
+            top = WATERLINE - 30 - (x * 7) % 13
+            pygame.draw.ellipse(surface, far, (x - 20, top, 40, 34))
+        pygame.draw.rect(surface, water, (0, WATERLINE, width, 200))
+        for row in range(6):  # drifting ripple lines
+            y = WATERLINE + 20 + row * 30
+            offset = (self.clock * (14 + row * 3)) % 80
+            light = tuple(min(255, c + 34) for c in water)
+            for x in range(-80, width, 80):
+                pygame.draw.line(surface, light, (x + offset, y), (x + offset + 26, y), 2)
+        if self.frozen:  # a hole cut in the frozen lake
+            pygame.draw.rect(surface, (214, 230, 244), (0, WATERLINE, width, 200))
+            hole = pygame.Rect(0, 0, 150, 56)
+            hole.center = (FLOAT_AT[0], FLOAT_AT[1] + 6)
+            pygame.draw.ellipse(surface, water, hole)
+            pygame.draw.ellipse(surface, (150, 186, 214), hole, 4)
+        bank = [(0, WATERLINE - 10), (250, WATERLINE - 10), (300, WATERLINE + 60), (300, 500), (0, 500)]
+        pygame.draw.polygon(surface, shore, bank)
+        pygame.draw.polygon(surface, OUTLINE, bank, 3)
+        pygame.draw.rect(surface, ui.WOOD_DARK, (0, 500, width, 100))
+        hero = hero_sprite(self.field.weapon, self.field.armor, (96, 144), "right")
+        hero_rect = hero.get_rect(midbottom=(170, WATERLINE + 46))
+        surface.blit(hero, hero_rect)
+        self._draw_line(surface, hero_rect)
+        self._draw_round(surface, colors)
+        ui.frame(surface, pygame.Rect(20, 508, 620, 76), "parchment")
+        surface.blit(self.game.font(18).render(self.message, True, ui.INK), (36, 522))
+        hint = "Space 다시 던지기 · ESC 그만하기" if self.round.finished else "Space 낚아채기 · ESC 그만하기"
+        surface.blit(self.game.font(14).render(hint, True, ui.INK_SOFT), (36, 554))
+        self.button(surface, self.close_rect(), "그만하기", False, 17)
+        self.text(surface, f"가방 속 물고기 {sum(self.field.fish_bag.values())}마리", (690, 24), 16, OUTLINE, True)
+
+    def _float_pos(self):
+        state = self.round.state
+        x, y = FLOAT_AT
+        if state == "wait":
+            y += math.sin(self.clock * 3) * 2
+        elif state == "bite":
+            y += 6 + math.sin(self.clock * 30) * 4
+        elif state == "reel":
+            x += math.sin(self.clock * 9) * 10
+            y += 8
+        return round(x), round(y)
+
+    def _draw_line(self, surface, hero_rect):
+        tip = (hero_rect.right + 40, hero_rect.top + 10)
+        pygame.draw.line(surface, (120, 84, 50), (hero_rect.right - 18, hero_rect.centery + 6), tip, 4)
+        if self.round.state != "caught":
+            pygame.draw.line(surface, (236, 236, 236), tip, self._float_pos(), 1)
+
+    def _draw_round(self, surface, colors):
+        state = self.round.state
+        fx, fy = self._float_pos()
+        if state in ("wait", "bite", "reel"):
+            pygame.draw.circle(surface, (236, 72, 60), (fx, fy - 3), 8)
+            pygame.draw.circle(surface, (250, 250, 240), (fx, fy + 4), 8, draw_top_left=True,
+                               draw_top_right=False, draw_bottom_left=True, draw_bottom_right=True)
+            pygame.draw.circle(surface, OUTLINE, (fx, fy), 9, 2)
+        if state == "bite":
+            left = max(0.0, 1 - self.round.clock / BITE_WINDOW)
+            bounce = round(abs(math.sin(self.clock * 12)) * 4)
+            mark = pygame.Rect(0, 0, 12, 26)
+            mark.midbottom = (fx, fy - 30 - bounce)
+            dot = pygame.Rect(0, 0, 12, 10)
+            dot.midtop = (fx, mark.bottom + 3)
+            for part in (mark, dot):
+                pygame.draw.rect(surface, OUTLINE, part.inflate(6, 6), border_radius=5)
+                pygame.draw.rect(surface, (250, 220, 80), part, border_radius=3)
+            pygame.draw.rect(surface, OUTLINE, (fx - 30, fy + 18, 60, 6))
+            pygame.draw.rect(surface, (250, 220, 80), (fx - 29, fy + 19, round(58 * left), 4))
+        if state == "reel":
+            self._draw_bar(surface)
+        if state == "caught":
+            card = ui.frame(surface, pygame.Rect(250, 110, 300, 170), "parchment")
+            fish = FISH[self.round.fish]
+            draw_fish(surface, (card.centerx, card.y + 66), self.round.fish, 120)
+            name = self.game.font(22).render(fish["name"], True, ui.INK)
+            surface.blit(name, name.get_rect(center=(card.centerx, card.y + 122)))
+            price = self.game.font(15).render(f"{fish['price']}G · 로건에게 팔 수 있다", True, ui.INK_SOFT)
+            surface.blit(price, price.get_rect(center=(card.centerx, card.y + 148)))
+        if state == "escaped":
+            for ring in range(3):
+                radius = 14 + ring * 12 + round((self.clock * 20) % 12)
+                pygame.draw.ellipse(surface, (220, 236, 250), (fx - radius, fy - radius // 3, radius * 2,
+                                                               radius * 2 // 3), 1)
+
+    def _draw_bar(self, surface):
+        r = self.round
+        pygame.draw.rect(surface, OUTLINE, BAR.inflate(6, 6), border_radius=6)
+        pygame.draw.rect(surface, (238, 226, 196), BAR, border_radius=4)
+        zone = pygame.Rect(0, BAR.y, round(BAR.width * r.zone), BAR.height)
+        zone.centerx = BAR.x + round(BAR.width * r.zone_center)
+        pygame.draw.rect(surface, (96, 176, 96), zone)
+        pygame.draw.rect(surface, (60, 130, 66), zone, 2)
+        x = BAR.x + round(BAR.width * r.needle)
+        pygame.draw.polygon(surface, OUTLINE, [(x - 8, BAR.y - 14), (x + 8, BAR.y - 14), (x, BAR.y - 2)])
+        pygame.draw.line(surface, OUTLINE, (x, BAR.y - 2), (x, BAR.bottom + 4), 3)

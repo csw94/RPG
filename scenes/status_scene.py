@@ -17,7 +17,7 @@ SEALS = (("shrine_wind", "바람의 제단"), ("shrine_earth", "대지의 폐광
          ("shrine_ice", "얼음 제단"))
 ITEM_NAMES = {"broken_old_sword": "부러진 옛 검", "knights_crest": "기사단 휘장"}
 TOGGLE_KEYS = (pygame.K_i, pygame.K_TAB)
-PAGES = (("record", "기록"), ("map", "지도"), ("bestiary", "도감"), ("achievements", "업적"), ("bag", "가방"))
+PAGES = (("record", "기록"), ("map", "지도"), ("bestiary", "도감"), ("fishing", "낚시"), ("achievements", "업적"), ("bag", "가방"))
 ITEM_DESCS = {"broken_old_sword": "서쪽 폐광에서 찾은 가렌의 옛 검. 가렌에게 돌려주자.",
               "knights_crest": "가렌이 물려준 기사단 휘장. 엔딩에서 빛을 발한다."}
 BAG_ROWS_VISIBLE = 16
@@ -110,6 +110,8 @@ class StatusScene(BaseScene):
             self._draw_map(surface)
         elif self.page == "bestiary":
             self._draw_bestiary(surface)
+        elif self.page == "fishing":
+            self._draw_fishing(surface)
         elif self.page == "achievements":
             self._draw_achievements(surface)
         elif self.page == "bag":
@@ -117,7 +119,7 @@ class StatusScene(BaseScene):
         else:
             self._draw_record(surface)
         for index, (page, label) in enumerate(PAGES):
-            self.button(surface, pygame.Rect(418 + index * 70, 28, 64, 30), label, page == self.page, 14)
+            self.button(surface, pygame.Rect(392 + index * 63, 28, 58, 30), label, page == self.page, 14)
         self.button(surface, self.close_rect(), "닫기", False, 18)
         self.text(surface, "←→ 페이지 · I / Tab / ESC 닫기", (400, 570), 13,
                   self.game.colors["muted"], True)
@@ -331,6 +333,45 @@ class StatusScene(BaseScene):
                 weak = "·".join(ELEMENT_NAMES.get(e, e) for e in row["weak"]) or "없음"
                 detail = self.game.font(11).render(f"약점 {weak} · 처치 {row['defeats']}", True, ui.INK_SOFT)
                 surface.blit(detail, detail.get_rect(midtop=(body.centerx, body.y + 62)))
+
+    # --- fishing page ----------------------------------------------------------------
+    def fishing_rows(self):
+        from gameplay.fishing import FISH
+        log, bag = getattr(self.field, "fish_log", {}), getattr(self.field, "fish_bag", {})
+        return [{"id": fish_id, "caught": fish_id in log, "count": log.get(fish_id, 0),
+                 "carried": bag.get(fish_id, 0), **{k: fish[k] for k in ("name", "price", "desc")}}
+                for fish_id, fish in FISH.items()]
+
+    @staticmethod
+    def fishing_cells(count):
+        cols, width, height = 3, 236, 122
+        return [pygame.Rect(46 + (i % cols) * (width + 4), 102 + (i // cols) * (height + 4), width, height)
+                for i in range(count)]
+
+    def _draw_fishing(self, surface):
+        from utils.fish_art import draw_fish
+        from gameplay.fishing import sale_value
+        colors = self.game.colors
+        rows = self.fishing_rows()
+        caught = sum(row["caught"] for row in rows)
+        total = sum(row["count"] for row in rows)
+        carried = getattr(self.field, "fish_bag", {})
+        self.text(surface, "낚시", (210, 44), 28, colors["gold"], True)
+        self.text(surface, f"낚은 종류 {caught}/{len(rows)}  ·  모두 {total}마리  ·  가진 물고기 "
+                           f"{sum(carried.values())}마리 ({sale_value(carried)}G)", (400, 82), 15, colors["cream"], True)
+        for row, cell in zip(rows, self.fishing_cells(len(rows))):
+            body = ui.frame(surface, cell, "parchment")
+            draw_fish(surface, (body.x + 46, body.y + 34), row["id"], 56, silhouette=not row["caught"])
+            self._ink(surface, row["name"] if row["caught"] else "???", (body.x + 92, body.y + 14), 16,
+                      soft=not row["caught"])
+            if row["caught"]:
+                self._ink(surface, f"{row['price']}G · 낚음 {row['count']}", (body.x + 92, body.y + 38), 12, soft=True)
+                for line, text in enumerate(self._wrap(row["desc"], 12, body.width - 24)):
+                    self._ink(surface, text, (body.x + 12, body.y + 66 + line * 18), 12, soft=True)
+                if row["carried"]:
+                    self._ink(surface, f"가방에 {row['carried']}마리", (body.x + 12, body.bottom - 22), 12)
+        self.text(surface, "물가에서 스페이스로 낚시 · 물고기는 잡화상 로건이 사 줍니다", (400, 502), 13,
+                  colors["muted"], True)
 
     # --- map page ---------------------------------------------------------------------
     def map_rect(self):
