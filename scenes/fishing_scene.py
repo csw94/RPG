@@ -8,21 +8,15 @@ import pygame
 from gameplay import daytime
 from gameplay.fishing import BITE_WINDOW, FISH, FishingRound, pick_fish
 from scenes.base_scene import BaseScene
+from utils import fishing_art as art
 from utils import ui
 from utils.fish_art import OUTLINE, draw_fish
+from utils.fishing_art import FLOAT_AT, JUMP_TIME, WATERLINE
 from utils.pixel_art import hero_sprite
 
 ACTION_KEYS = (pygame.K_SPACE, pygame.K_RETURN, pygame.K_z)
 BACK_KEYS = (pygame.K_ESCAPE, pygame.K_BACKSPACE)
 BAR = pygame.Rect(150, 452, 500, 26)
-FLOAT_AT = (520, 330)
-WATERLINE = 300
-PALETTES = {  # sky, water, shore
-    "village": ((150, 200, 232), (72, 136, 186), (110, 150, 84)),
-    "field": ((156, 206, 236), (66, 128, 180), (104, 146, 80)),
-    "field_east": ((140, 190, 200), (56, 116, 140), (78, 122, 68)),
-    "field_north": ((196, 214, 232), (120, 170, 210), (232, 238, 246)),
-}
 
 
 class FishingScene(BaseScene):
@@ -31,6 +25,9 @@ class FishingScene(BaseScene):
         self.field = field
         self.rng = rng
         self.clock = 0.0
+        self.anim = 0.0  # seconds since the round last changed state (drives splashes and the leap)
+        self._seen = None
+        self.new_catch = False
         self.round = None
         self.settled = False
         self.message = ""
@@ -60,6 +57,7 @@ class FishingScene(BaseScene):
                                   zone_scale=self.field.accessory_info.get("fishing_zone", 1.0),
                                   wait_scale=daytime.RAIN_WAIT if self.raining else 1.0)
         self.settled = False
+        self.anim, self._seen, self.new_catch = 0.0, self.round.state, False
         self.message = "찌를 던졌습니다... 찌가 움직이면 바로 스페이스!"
 
     # --- input ------------------------------------------------------------------------
@@ -102,6 +100,7 @@ class FishingScene(BaseScene):
             fish = FISH[self.round.fish]
             from gameplay.cooking import learned_text
             first = self.round.fish not in self.field.fish_log
+            self.new_catch = first
             learned = self.field.add_fish(self.round.fish)
             self.sfx("chest")
             self.message = f"{fish['name']}을(를) 낚았습니다! ({fish['price']}G)" + ("  · 새로운 물고기!" if first else "")
@@ -149,11 +148,14 @@ class FishingScene(BaseScene):
 
     def update(self, dt):
         self.clock += dt
+        self.anim += dt
         before = self.round.state
         self.round.update(dt)
         if before == "wait" and self.round.state == "bite":
             self.sfx("talk")
             self.message = "입질이다! 지금 스페이스!"
+        if self.round.state != self._seen:
+            self._seen, self.anim = self.round.state, 0.0
         self.settle()
 
     @staticmethod
@@ -163,47 +165,18 @@ class FishingScene(BaseScene):
     # --- drawing ----------------------------------------------------------------------
     def draw(self, surface):
         colors = self.game.colors
-        sky, water, shore = PALETTES.get(self.field.world, PALETTES["field"])
-        dusk = {"day": 0.0, "evening": 0.3, "night": 0.62}[daytime.phase(self.field.hour)]
-        night_tint = (24, 28, 70) if dusk > 0.5 else (230, 120, 70)
-        sky, water, shore = (tuple(round(c + (t - c) * dusk) for c, t in zip(color, night_tint))
-                             for color in (sky, water, shore))
+        world, phase = self.field.world, daytime.phase(self.field.hour)
         width = surface.get_width()
-        surface.fill(sky)
-        far = tuple(max(0, c - 40) for c in shore) if not self.frozen else (176, 196, 214)
-        pygame.draw.rect(surface, far, (0, WATERLINE - 14, width, 14))
-        for x in range(300, width + 30, 34):  # a far tree line across the water
-            top = WATERLINE - 30 - (x * 7) % 13
-            pygame.draw.ellipse(surface, far, (x - 20, top, 40, 34))
-        pygame.draw.rect(surface, water, (0, WATERLINE, width, 200))
-        for row in range(6):  # drifting ripple lines
-            y = WATERLINE + 20 + row * 30
-            offset = (self.clock * (14 + row * 3)) % 80
-            light = tuple(min(255, c + 34) for c in water)
-            for x in range(-80, width, 80):
-                pygame.draw.line(surface, light, (x + offset, y), (x + offset + 26, y), 2)
-        if self.frozen:  # a hole cut in the frozen lake
-            pygame.draw.rect(surface, (214, 230, 244), (0, WATERLINE, width, 200))
-            hole = pygame.Rect(0, 0, 150, 56)
-            hole.center = (FLOAT_AT[0], FLOAT_AT[1] + 6)
-            pygame.draw.ellipse(surface, water, hole)
-            pygame.draw.ellipse(surface, (150, 186, 214), hole, 4)
-        bank = [(0, WATERLINE - 10), (250, WATERLINE - 10), (300, WATERLINE + 60), (300, 500), (0, 500)]
-        pygame.draw.polygon(surface, shore, bank)
-        pygame.draw.polygon(surface, OUTLINE, bank, 3)
+        surface.blit(art.backdrop(world, phase, self.raining), (0, 0))
+        art.draw_ambient(surface, world, phase, self.raining, self.clock)
         pygame.draw.rect(surface, ui.WOOD_DARK, (0, 500, width, 100))
         hero = hero_sprite(self.field.weapon, self.field.armor, (96, 144), "right")
         hero_rect = hero.get_rect(midbottom=(170, WATERLINE + 46))
+        self._draw_water_side(surface, phase)
         surface.blit(hero, hero_rect)
-        self._draw_line(surface, hero_rect)
+        self._draw_rod_and_line(surface, hero_rect)
         if self.raining:  # rain (snow over the frozen lake) across the whole scene
-            for index in range(80):
-                x = (index * 97 + self.clock * (60 if self.frozen else 260)) % (width + 40) - 20
-                y = (index * 53 + self.clock * (90 if self.frozen else 520)) % 500
-                if self.frozen:
-                    pygame.draw.circle(surface, (245, 248, 255), (round(x), round(y)), 2)
-                else:
-                    pygame.draw.line(surface, (190, 210, 240), (x, y), (x - 4, y + 12), 1)
+            art.draw_weather(surface, self.frozen, self.clock)
         self._draw_round(surface, colors)
         ui.frame(surface, pygame.Rect(20, 508, 620, 76), "parchment")
         surface.blit(self.game.font(18).render(self.message, True, ui.INK), (36, 522))
@@ -219,7 +192,9 @@ class FishingScene(BaseScene):
         if self.contest:
             self._draw_contest(surface)
         else:
-            self.text(surface, f"가방 속 물고기 {sum(self.field.fish_bag.values())}마리", (690, 24), 16, OUTLINE, True)
+            label = self.game.font(16).render(f"가방 속 물고기 {sum(self.field.fish_bag.values())}마리", True, ui.INK)
+            chip = ui.frame(surface, label.get_rect(topright=(784, 12)).inflate(20, 10), "parchment")
+            surface.blit(label, label.get_rect(center=chip.center))
 
     def _draw_contest(self, surface):
         from gameplay.contest import CASTS
@@ -273,20 +248,58 @@ class FishingScene(BaseScene):
             y += 8
         return round(x), round(y)
 
-    def _draw_line(self, surface, hero_rect):
-        tip = (hero_rect.right + 40, hero_rect.top + 10)
-        pygame.draw.line(surface, (120, 84, 50), (hero_rect.right - 18, hero_rect.centery + 6), tip, 4)
-        if self.round.state != "caught":
-            pygame.draw.line(surface, (236, 236, 236), tip, self._float_pos(), 1)
+    def _water_color(self, phase):
+        info = art.place(self.field.world)
+        light = art.LIGHT[phase] if not self.raining else tuple(a * b // 255 for a, b in zip(art.LIGHT[phase], art.RAIN_LIGHT))
+        base = info["water"] if not self.frozen else art.mix(info["water"], info["deep"], 0.2)
+        return tuple(a * b // 255 for a, b in zip(art.mix(base, info["deep"], 0.2), light))
+
+    def _draw_water_side(self, surface, phase):
+        """Ripples, splashes and the fish under the water, drawn before the hero and the rod."""
+        state, pos = self.round.state, self._float_pos()
+        ring = art.mix(self._water_color(phase), (255, 255, 255), 0.45)
+        if state == "wait":
+            art.draw_ripples(surface, pos, self.clock, 1, 1.8, 26, ring)
+        elif state == "bite":
+            art.draw_ripples(surface, pos, self.clock, 3, 0.6, 30, ring)
+            art.draw_splash(surface, pos, (self.anim * 3) % 1)
+        elif state == "reel":
+            art.draw_fish_shadow(surface, (pos[0] + round(math.sin(self.clock * 2.3) * 26), pos[1] + 26),
+                                 self.round.fish, self.clock)
+            art.draw_ripples(surface, pos, self.clock, 3, 0.5, 34, ring)
+            art.draw_splash(surface, pos, (self.anim * 2.4) % 1, drops=5)
+        elif state == "caught":
+            art.draw_splash(surface, FLOAT_AT, self.anim / JUMP_TIME, drops=10)
+            if self.anim < JUMP_TIME * 2:
+                art.draw_ripples(surface, FLOAT_AT, self.anim, 2, 1.2, 40, ring)
+        elif state == "escaped":
+            art.draw_ripples(surface, pos, self.clock, 3, 1.4, 40, ring)
+            art.draw_splash(surface, pos, self.anim / 0.7)
+
+    def _draw_rod_and_line(self, surface, hero_rect):
+        state = self.round.state
+        bend = art.ROD_BEND[state]
+        if state == "reel":
+            bend += 0.15 * math.sin(self.clock * 9)
+        elif state == "bite":
+            bend += 0.1 * math.sin(self.clock * 30)
+        elif state == "caught" and self.anim < JUMP_TIME:
+            bend = 0.55
+        tip = art.draw_rod(surface, (hero_rect.right - 22, hero_rect.centery + 8), bend)
+        if state in ("wait", "bite", "reel"):
+            art.draw_line(surface, tip, self._float_pos(), art.LINE_SAG[state])
+            phase = daytime.phase(self.field.hour)
+            art.draw_float(surface, self._float_pos(), self._water_color(phase))
+        elif state == "caught" and self.anim < JUMP_TIME:
+            fish = art.jump_pos(FLOAT_AT, self.anim / JUMP_TIME)
+            art.draw_line(surface, tip, fish, 0)
+            draw_fish(surface, fish, self.round.fish, 56, facing=-1)
+        elif state == "escaped":  # the line snapped: a slack end dangling from the tip
+            art.draw_line(surface, tip, (tip[0] + 46, WATERLINE + 4), art.LINE_SAG["escaped"])
 
     def _draw_round(self, surface, colors):
         state = self.round.state
         fx, fy = self._float_pos()
-        if state in ("wait", "bite", "reel"):
-            pygame.draw.circle(surface, (236, 72, 60), (fx, fy - 3), 8)
-            pygame.draw.circle(surface, (250, 250, 240), (fx, fy + 4), 8, draw_top_left=True,
-                               draw_top_right=False, draw_bottom_left=True, draw_bottom_right=True)
-            pygame.draw.circle(surface, OUTLINE, (fx, fy), 9, 2)
         if state == "bite":
             left = max(0.0, 1 - self.round.clock / BITE_WINDOW)
             bounce = round(abs(math.sin(self.clock * 12)) * 4)
@@ -300,29 +313,36 @@ class FishingScene(BaseScene):
             pygame.draw.rect(surface, OUTLINE, (fx - 30, fy + 18, 60, 6))
             pygame.draw.rect(surface, (250, 220, 80), (fx - 29, fy + 19, round(58 * left), 4))
         if state == "reel":
-            self._draw_bar(surface)
-        if state == "caught":
-            card = ui.frame(surface, pygame.Rect(250, 110, 300, 170), "parchment")
-            fish = FISH[self.round.fish]
-            draw_fish(surface, (card.centerx, card.y + 66), self.round.fish, 120)
-            name = self.game.font(22).render(fish["name"], True, ui.INK)
-            surface.blit(name, name.get_rect(center=(card.centerx, card.y + 122)))
-            price = self.game.font(15).render(f"{fish['price']}G · 로건에게 팔 수 있다", True, ui.INK_SOFT)
-            surface.blit(price, price.get_rect(center=(card.centerx, card.y + 148)))
-        if state == "escaped":
-            for ring in range(3):
-                radius = 14 + ring * 12 + round((self.clock * 20) % 12)
-                pygame.draw.ellipse(surface, (220, 236, 250), (fx - radius, fy - radius // 3, radius * 2,
-                                                               radius * 2 // 3), 1)
+            art.draw_bar(surface, BAR, self.round, self.clock)
+        if state == "caught" and self.anim >= JUMP_TIME:
+            self._draw_catch_card(surface)
 
-    def _draw_bar(self, surface):
-        r = self.round
-        pygame.draw.rect(surface, OUTLINE, BAR.inflate(6, 6), border_radius=6)
-        pygame.draw.rect(surface, (238, 226, 196), BAR, border_radius=4)
-        zone = pygame.Rect(0, BAR.y, round(BAR.width * r.zone), BAR.height)
-        zone.centerx = BAR.x + round(BAR.width * r.zone_center)
-        pygame.draw.rect(surface, (96, 176, 96), zone)
-        pygame.draw.rect(surface, (60, 130, 66), zone, 2)
-        x = BAR.x + round(BAR.width * r.needle)
-        pygame.draw.polygon(surface, OUTLINE, [(x - 8, BAR.y - 14), (x + 8, BAR.y - 14), (x, BAR.y - 2)])
-        pygame.draw.line(surface, OUTLINE, (x, BAR.y - 2), (x, BAR.bottom + 4), 3)
+    def _draw_catch_card(self, surface):
+        card = ui.frame(surface, pygame.Rect(250, 110, 300, 170), "parchment")
+        fish = FISH[self.round.fish]
+        stars = art.rarity(self.round.fish)
+        center = (card.centerx, card.y + 64)
+        surface.set_clip(card.inflate(-8, -8))
+        art.draw_light_rays(surface, center, self.clock, 58 + stars * 8)
+        surface.set_clip(None)
+        bob = round(math.sin(self.clock * 3) * 3)
+        draw_fish(surface, (center[0], center[1] + bob), self.round.fish, 120)
+        if stars == 3:  # rare fish sparkle
+            for index in range(4):
+                a = self.clock * 1.5 + index * math.pi / 2
+                x, y = center[0] + math.cos(a) * 70, center[1] + math.sin(a) * 26
+                if math.sin(self.clock * 6 + index) > 0:
+                    pygame.draw.line(surface, (255, 250, 210), (x - 4, y), (x + 4, y), 2)
+                    pygame.draw.line(surface, (255, 250, 210), (x, y - 4), (x, y + 4), 2)
+        for index in range(3):
+            art.draw_star(surface, (card.right - 50 + index * 17, card.y + 18), 7, index < stars)
+        if self.new_catch:
+            badge = pygame.Rect(card.x + 10, card.y + 9, 46, 20)
+            pygame.draw.rect(surface, OUTLINE, badge.inflate(4, 4), border_radius=6)
+            pygame.draw.rect(surface, (226, 84, 70), badge, border_radius=5)
+            label = self.game.font(13).render("NEW", True, (255, 248, 230))
+            surface.blit(label, label.get_rect(center=badge.center))
+        name = self.game.font(22).render(fish["name"], True, ui.INK)
+        surface.blit(name, name.get_rect(center=(card.centerx, card.y + 122)))
+        price = self.game.font(15).render(f"{fish['price']}G · 로건에게 팔 수 있다", True, ui.INK_SOFT)
+        surface.blit(price, price.get_rect(center=(card.centerx, card.y + 148)))

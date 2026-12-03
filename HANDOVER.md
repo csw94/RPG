@@ -1,11 +1,21 @@
-# HANDOVER — Chronicles of Pixel (v0.35.0)
+# HANDOVER — Chronicles of Pixel (v0.36.0)
 
 ## 현재 상태
-- **최신 릴리즈:** v0.35.0 (태그 `v0.35.0`)
-  - 릴리즈: https://github.com/csw94/RPG/releases/tag/v0.35.0 , https://github.com/csw94/Star/releases/tag/v0.35.0 (같은 로컬 빌드 `ChroniclesOfPixel.exe`를 `gh`로 두 곳에 올림)
+- **최신 릴리즈:** v0.36.0 (태그 `v0.36.0`)
+  - 릴리즈: https://github.com/csw94/RPG/releases/tag/v0.36.0 , https://github.com/csw94/Star/releases/tag/v0.36.0 (같은 로컬 빌드 `ChroniclesOfPixel.exe`를 `gh`로 두 곳에 올림)
   - 소스 저장소 `csw94/RPG`는 아직 공개(비공개 전환 보류). 배포용 공개 저장소 `csw94/Star`에는 README와 EXE 릴리즈만 있음. 절차는 CLAUDE.md 참고
   - 로컬 EXE `dist\ChroniclesOfPixel.exe`도 같은 태그로 빌드함
-- 테스트 544개 모두 통과: `.venv\Scripts\python.exe -m unittest discover -s tests`
+- 테스트 556개 모두 통과: `.venv\Scripts\python.exe -m unittest discover -s tests`
+
+## 낚시 그래픽 개편 (v0.36.0)
+- 새 모듈 `utils/fishing_art.py`. 게임 규칙은 그대로, 그림만 바뀜
+  - `backdrop(world, phase, rain)`: 하늘 그라데이션, 해·노을·달과 별, 산(북쪽은 눈 덮인 봉우리), 건너편 숲(동쪽·북쪽은 침엽수), 물 그라데이션과 숲 반사, 연잎, 얼음 구멍, 물가(흙 단면·돌·풀·꽃·양동이). 장소·시간대·날씨별로 한 번만 그려 캐시. 낮 색으로 그린 뒤 `LIGHT`를 곱해 저녁·밤을 만듦
+  - 매 프레임: 구름, 반짝이는 별, 해/달빛 물길, 반딧불(맑은 밤), 흔들리는 갈대, 빗방울 파문·눈송이
+  - 낚싯대가 상태별로 휨(`ROD_BEND`), 낚싯줄이 처짐(`LINE_SAG`), 반쯤 잠긴 찌와 파문, 입질 물보라, 릴 감을 때 물속 물고기 그림자, 나무 테두리 타이밍 바(초록 칸 안이면 빛남)
+  - 잡으면 물고기가 `JUMP_TIME`(0.6초) 동안 튀어 오른 뒤 카드: 빛줄기, 희귀도 별 1~3개(`rarity`, 입질 가중치 기준), 처음 잡은 물고기는 NEW 배지
+  - 놓치면 줄이 끊겨 처진 끝만 남음
+- `FishingScene.anim`: 상태가 바뀐 뒤 흐른 시간(물보라·점프 연출용). "가방 속 물고기" 표시는 작은 양피지 칸으로 옮김(밤에도 보임), 해·달은 x=560
+- 테스트: `test_fishing_art`(12개), 전체 556개 통과
 
 ## 새 시스템 업적 (v0.35.0)
 - `gameplay/achievements.py`에 4종 추가(총 23개): `angler_apprentice` 명인의 제자(`ANGLER_CHAIN` 모두 완료), `night_angler` 밤낚시꾼(`FISH`의 `night` 물고기 모두 `fish_log`에), `contest_regular` 대회 단골(`contest_wins` ≥ 3), `week_adventurer` 일주일 모험가(`day` ≥ 7)
@@ -420,6 +430,7 @@
     - 이 수치는 지역당 4전투 기준(`balance_sim.py 4 --plus`). 기본값 5전투로 재면 100%. 2026-12-03 재측정: 4전투 82%, 3전투 28%
 
 ## 릴리즈 기록
+- **v0.36.0:** 낚시 화면 그래픽 개편(시간대·날씨별 하늘과 풍경, 휘는 낚싯대와 처지는 줄, 물보라·물고기 그림자, 튀어 오르는 물고기, 희귀도 별과 NEW 배지)
 - **v0.35.0:** 새 업적 4종(명인의 제자, 밤낚시꾼, 대회 단골, 일주일 모험가), 업적 23개
 - **v0.34.0:** 마을 주민 일과(밤에는 로건 노점·대장간·도서관·물약 상점이 닫히고 여관만 엶, 토미 귀가, 브람·주민 밤 대사)
 - **v0.33.0:** 낮·밤과 날씨(걷기·전투·낚시로 시간이 흐름, 여관에서 아침까지), 밤 전용 물고기 2종과 요리 2종, 비 오는 날 입질 증가
