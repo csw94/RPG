@@ -11,12 +11,15 @@ from scenes.base_scene import BaseScene
 from utils import fishing_art as art
 from utils import ui
 from utils.fish_art import OUTLINE, draw_fish
-from utils.fishing_art import FLOAT_AT, JUMP_TIME, WATERLINE
+from utils.fishing_art import CARD_END, FLOAT_AT, JUMP_TIME, RELEASE, WATERLINE
 from utils.pixel_art import hero_sprite
 
 ACTION_KEYS = (pygame.K_SPACE, pygame.K_RETURN, pygame.K_z)
 BACK_KEYS = (pygame.K_ESCAPE, pygame.K_BACKSPACE)
 BAR = pygame.Rect(150, 452, 500, 26)
+CAST_TIME = 0.8     # seconds of the casting swing before the float lands and the round starts
+CATCH_HOLD = 2.45   # after a catch: the leap, the card, the fish into the bucket, then a new cast
+ESCAPE_HOLD = 1.4   # after a miss: ripples, then a new cast
 
 
 class FishingScene(BaseScene):
@@ -29,6 +32,8 @@ class FishingScene(BaseScene):
         self._seen = None
         self.new_catch = False
         self.round = None
+        self.casting = False
+        self.cast_clock = 0.0
         self.settled = False
         self.message = ""
         # Bram's contest: a fixed number of casts, catches released, then the standings.
@@ -58,7 +63,14 @@ class FishingScene(BaseScene):
                                   wait_scale=daytime.RAIN_WAIT if self.raining else 1.0)
         self.settled = False
         self.anim, self._seen, self.new_catch = 0.0, self.round.state, False
+        self.casting, self.cast_clock, self._plopped = True, 0.0, False
+        self.sfx("cast")
         self.message = "찌를 던졌습니다... 찌가 움직이면 바로 스페이스!"
+
+    @property
+    def in_cast(self):
+        """The casting swing is playing (the round has not started yet)."""
+        return self.casting and self.round.state == "wait"
 
     # --- input ------------------------------------------------------------------------
     def handle_events(self, events):
@@ -76,8 +88,9 @@ class FishingScene(BaseScene):
         if self.standings is not None:  # results are up: back to the village
             self._close()
             return
+        if self.in_cast:  # the float is still in the air
+            return
         if self.round.finished:
-            self.sfx("cursor")
             self.cast()
             return
         before = self.round.state
@@ -149,6 +162,15 @@ class FishingScene(BaseScene):
     def update(self, dt):
         self.clock += dt
         self.anim += dt
+        if self.in_cast:
+            self.cast_clock += dt
+            if not self._plopped and self.cast_clock >= CAST_TIME * 0.95:
+                self._plopped = True
+                self.sfx("plop")
+            if self.cast_clock < CAST_TIME:
+                return
+            dt, self.casting = self.cast_clock - CAST_TIME, False  # the rest of this frame goes to the round
+        self.casting = False
         before = self.round.state
         self.round.update(dt)
         if before == "wait" and self.round.state == "bite":
@@ -157,6 +179,9 @@ class FishingScene(BaseScene):
         if self.round.state != self._seen:
             self._seen, self.anim = self.round.state, 0.0
         self.settle()
+        hold = CATCH_HOLD if self.round.state == "caught" else ESCAPE_HOLD
+        if self.round.finished and self.settled and self.standings is None and self.anim >= hold:
+            self.cast()  # caught or not, the line goes straight back in
 
     @staticmethod
     def close_rect():
@@ -171,7 +196,9 @@ class FishingScene(BaseScene):
         art.draw_ambient(surface, world, phase, self.raining, self.clock)
         pygame.draw.rect(surface, ui.WOOD_DARK, (0, 500, width, 100))
         hero = hero_sprite(self.field.weapon, self.field.armor, (96, 144), "right")
-        hero_rect = hero.get_rect(midbottom=(170, WATERLINE + 46))
+        hero_rect = hero.get_rect(midbottom=(170 + self._lean(), WATERLINE + 46))
+        if not self.contest:
+            art.draw_bucket_fish(surface, sum(self.field.fish_bag.values()))
         self._draw_water_side(surface, phase)
         surface.blit(hero, hero_rect)
         self._draw_rod_and_line(surface, hero_rect)
@@ -180,12 +207,15 @@ class FishingScene(BaseScene):
         self._draw_round(surface, colors)
         ui.frame(surface, pygame.Rect(20, 508, 620, 76), "parchment")
         surface.blit(self.game.font(18).render(self.message, True, ui.INK), (36, 522))
+        leave_key = "ESC 기권" if self.contest else "ESC 그만하기"
         if self.standings is not None:
             hint = "Space 돌아가기"
-        elif self.contest:
-            hint = ("Space 다음 찌 던지기" if self.round.finished else "Space 낚아채기") + " · ESC 기권"
+        elif self.in_cast:
+            hint = f"찌를 던지는 중... · {leave_key}"
+        elif self.round.finished:
+            hint = f"곧 다시 던집니다 · Space 바로 던지기 · {leave_key}"
         else:
-            hint = "Space 다시 던지기 · ESC 그만하기" if self.round.finished else "Space 낚아채기 · ESC 그만하기"
+            hint = f"Space 낚아채기 · {leave_key}"
         surface.blit(self.game.font(14).render(hint, True, ui.INK_SOFT), (36, 554))
         leave = "돌아가기" if self.standings is not None else "기권" if self.contest else "그만하기"
         self.button(surface, self.close_rect(), leave, False, 17)
@@ -254,11 +284,30 @@ class FishingScene(BaseScene):
         base = info["water"] if not self.frozen else art.mix(info["water"], info["deep"], 0.2)
         return tuple(a * b // 255 for a, b in zip(art.mix(base, info["deep"], 0.2), light))
 
+    def _cast_t(self):
+        return min(1.0, self.cast_clock / CAST_TIME)
+
+    def _lean(self):
+        """The hero rocks back on the wind-up and forward on the throw."""
+        if not self.in_cast:
+            return 0
+        t = self._cast_t()
+        if t < art.WIND_UP:
+            return round(-6 * t / art.WIND_UP)
+        if t < RELEASE:
+            return round(-6 + 14 * (t - art.WIND_UP) / (RELEASE - art.WIND_UP))
+        return round(8 * (1 - (t - RELEASE) / (1 - RELEASE)))
+
     def _draw_water_side(self, surface, phase):
         """Ripples, splashes and the fish under the water, drawn before the hero and the rod."""
         state, pos = self.round.state, self._float_pos()
         ring = art.mix(self._water_color(phase), (255, 255, 255), 0.45)
+        if self.in_cast:
+            return
         if state == "wait":
+            landed = self.anim - CAST_TIME
+            if 0 <= landed < 0.5:  # the float has just plopped in
+                art.draw_splash(surface, FLOAT_AT, landed / 0.5, drops=6)
             art.draw_ripples(surface, pos, self.clock, 1, 1.8, 26, ring)
         elif state == "bite":
             art.draw_ripples(surface, pos, self.clock, 3, 0.6, 30, ring)
@@ -272,12 +321,29 @@ class FishingScene(BaseScene):
             art.draw_splash(surface, FLOAT_AT, self.anim / JUMP_TIME, drops=10)
             if self.anim < JUMP_TIME * 2:
                 art.draw_ripples(surface, FLOAT_AT, self.anim, 2, 1.2, 40, ring)
+            if self.contest:  # released: back into the water with a splash
+                art.draw_splash(surface, FLOAT_AT, (self.anim - CATCH_HOLD + 0.05) / 0.4, drops=8)
         elif state == "escaped":
             art.draw_ripples(surface, pos, self.clock, 3, 1.4, 40, ring)
             art.draw_splash(surface, pos, self.anim / 0.7)
 
     def _draw_rod_and_line(self, surface, hero_rect):
         state = self.round.state
+        grip = (hero_rect.right - 22, hero_rect.centery + 8)
+        phase = daytime.phase(self.field.hour)
+        if self.in_cast:
+            t = self._cast_t()
+            whip = -0.35 if art.WIND_UP <= t < RELEASE + 0.1 else 0.1
+            tip = art.draw_rod(surface, grip, whip, angle=art.cast_angle(t))
+            if t < RELEASE:  # the float dangles from the tip until it is let go
+                bob = (tip[0] + 4, tip[1] + 16)
+                art.draw_line(surface, tip, bob, 0)
+                art.draw_float(surface, bob, None)
+            else:
+                flying = art.cast_float_pos(tip, (t - RELEASE) / (1 - RELEASE))
+                art.draw_line(surface, tip, flying, 4)
+                art.draw_float(surface, flying, None)
+            return
         bend = art.ROD_BEND[state]
         if state == "reel":
             bend += 0.15 * math.sin(self.clock * 9)
@@ -285,15 +351,21 @@ class FishingScene(BaseScene):
             bend += 0.1 * math.sin(self.clock * 30)
         elif state == "caught" and self.anim < JUMP_TIME:
             bend = 0.55
-        tip = art.draw_rod(surface, (hero_rect.right - 22, hero_rect.centery + 8), bend)
+        tip = art.draw_rod(surface, grip, bend)
         if state in ("wait", "bite", "reel"):
-            art.draw_line(surface, tip, self._float_pos(), art.LINE_SAG[state])
-            phase = daytime.phase(self.field.hour)
+            sag = art.LINE_SAG[state] + (2 * math.sin(self.clock * 40) if state == "reel" else 0)
+            art.draw_line(surface, tip, self._float_pos(), sag)
             art.draw_float(surface, self._float_pos(), self._water_color(phase))
         elif state == "caught" and self.anim < JUMP_TIME:
             fish = art.jump_pos(FLOAT_AT, self.anim / JUMP_TIME)
             art.draw_line(surface, tip, fish, 0)
             draw_fish(surface, fish, self.round.fish, 56, facing=-1)
+        elif state == "caught" and self.anim >= CARD_END:  # into the bucket, or back to the water
+            t = min(1.0, (self.anim - CARD_END) / (CATCH_HOLD - CARD_END))
+            end = FLOAT_AT if self.contest else (art.BUCKET[0], art.BUCKET[1] - 40)
+            if t < 1:
+                pos = art.arc_pos((400, 176), end, t, 90)
+                draw_fish(surface, pos, self.round.fish, round(64 - 30 * t), facing=1 if self.contest else -1)
         elif state == "escaped":  # the line snapped: a slack end dangling from the tip
             art.draw_line(surface, tip, (tip[0] + 46, WATERLINE + 4), art.LINE_SAG["escaped"])
 
@@ -314,7 +386,7 @@ class FishingScene(BaseScene):
             pygame.draw.rect(surface, (250, 220, 80), (fx - 29, fy + 19, round(58 * left), 4))
         if state == "reel":
             art.draw_bar(surface, BAR, self.round, self.clock)
-        if state == "caught" and self.anim >= JUMP_TIME:
+        if state == "caught" and JUMP_TIME <= self.anim < CARD_END:
             self._draw_catch_card(surface)
 
     def _draw_catch_card(self, surface):

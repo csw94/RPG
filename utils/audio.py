@@ -102,6 +102,8 @@ SFX = {
     "flee": lambda: _voice(600, 0.25, "noise", 0.25, slide=4.0, seed=5),
     "encounter": lambda: _seq(*[_voice(f, 0.05, "square", 0.2, duty=0.25) for f in (220, 440, 220, 440, 660)]),
     "chest": lambda: _arp(("G5", "C6", "E6", "G6"), 0.055, "square", 0.2, 0.18),
+    "cast": lambda: _voice(320, 0.16, "noise", 0.18, slide=3.0, seed=7),
+    "plop": lambda: _seq(_voice(560, 0.05, "triangle", 0.3, slide=0.45), _voice(300, 0.06, "triangle", 0.15)),
     "coin": lambda: _seq(_voice(1319, 0.05, "square", 0.18), _voice(1760, 0.14, "square", 0.18)),
     "save": lambda: _seq(_voice(660, 0.07, "triangle", 0.3), _voice(880, 0.12, "triangle", 0.3)),
     "phase": lambda: _mix(_voice(140, 0.9, "noise", 0.4, release=0.5, slide=0.4, seed=6),

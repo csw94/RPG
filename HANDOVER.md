@@ -1,11 +1,19 @@
-# HANDOVER — Chronicles of Pixel (v0.36.0)
+# HANDOVER — Chronicles of Pixel (v0.37.0)
 
 ## 현재 상태
-- **최신 릴리즈:** v0.36.0 (태그 `v0.36.0`)
-  - 릴리즈: https://github.com/csw94/RPG/releases/tag/v0.36.0 , https://github.com/csw94/Star/releases/tag/v0.36.0 (같은 로컬 빌드 `ChroniclesOfPixel.exe`를 `gh`로 두 곳에 올림)
+- **최신 릴리즈:** v0.37.0 (태그 `v0.37.0`)
+  - 릴리즈: https://github.com/csw94/RPG/releases/tag/v0.37.0 , https://github.com/csw94/Star/releases/tag/v0.37.0 (같은 로컬 빌드 `ChroniclesOfPixel.exe`를 `gh`로 두 곳에 올림)
   - 소스 저장소 `csw94/RPG`는 아직 공개(비공개 전환 보류). 배포용 공개 저장소 `csw94/Star`에는 README와 EXE 릴리즈만 있음. 절차는 CLAUDE.md 참고
   - 로컬 EXE `dist\ChroniclesOfPixel.exe`도 같은 태그로 빌드함
-- 테스트 556개 모두 통과: `.venv\Scripts\python.exe -m unittest discover -s tests`
+- 테스트 567개 모두 통과: `.venv\Scripts\python.exe -m unittest discover -s tests`
+
+## 던지기 모션·자동 재투척 (v0.37.0)
+- 던지기: `FishingScene.cast()`가 `casting`을 켜고 `CAST_TIME`(0.8초) 동안 낚싯대를 뒤로 젖혔다 휘두름(`fishing_art.cast_angle`, `WIND_UP`/`RELEASE`), 찌가 포물선으로 날아감(`cast_float_pos`), 착수 시 물보라
+  - 던지는 동안 라운드 시계는 멈춤. 스페이스는 무시(성급함 처리 안 함), ESC는 됨. 남은 dt는 라운드로 넘김
+  - 효과음 `cast`(휘두름), `plop`(착수) 추가(`utils/audio.py`)
+- 자동 재투척: 결과 정산 후 잡으면 `CATCH_HOLD`(2.45초: 점프 → 카드 `CARD_END`까지 → 양동이로/대회는 물로), 놓치면 `ESCAPE_HOLD`(1.4초) 뒤 `cast()`. 스페이스로 바로 던지기 가능. 대회 결과가 뜨면 멈춤
+- 그래픽 추가: 물속 헤엄치는 그림자 2마리, 가끔 멀리서 튀어 오르는 물고기, 낮·저녁 새 떼, 낮 잠자리, 양동이 속 물고기 꼬리(가방 3마리당 1개, 최대 3), 릴 감을 때 줄 떨림, 던질 때 주인공 몸 기울임
+- 테스트: `test_fishing_cast`(11개), 전체 567개 통과
 
 ## 낚시 그래픽 개편 (v0.36.0)
 - 새 모듈 `utils/fishing_art.py`. 게임 규칙은 그대로, 그림만 바뀜
@@ -430,6 +438,7 @@
     - 이 수치는 지역당 4전투 기준(`balance_sim.py 4 --plus`). 기본값 5전투로 재면 100%. 2026-12-03 재측정: 4전투 82%, 3전투 28%
 
 ## 릴리즈 기록
+- **v0.37.0:** 낚싯대 던지는 모션(젖히고 휘두르기, 찌가 날아가 퐁), 성공·실패 후 자동으로 다시 던지기(스페이스로 바로 던지기), 물고기 그림자·튀어 오르는 물고기·새 떼·잠자리·양동이 속 물고기 추가
 - **v0.36.0:** 낚시 화면 그래픽 개편(시간대·날씨별 하늘과 풍경, 휘는 낚싯대와 처지는 줄, 물보라·물고기 그림자, 튀어 오르는 물고기, 희귀도 별과 NEW 배지)
 - **v0.35.0:** 새 업적 4종(명인의 제자, 밤낚시꾼, 대회 단골, 일주일 모험가), 업적 23개
 - **v0.34.0:** 마을 주민 일과(밤에는 로건 노점·대장간·도서관·물약 상점이 닫히고 여관만 엶, 토미 귀가, 브람·주민 밤 대사)

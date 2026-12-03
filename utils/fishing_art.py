@@ -20,6 +20,9 @@ FLOAT_AT = (520, 330)
 HOLE = pygame.Rect(0, 0, 150, 56)
 HOLE.center = (FLOAT_AT[0], FLOAT_AT[1] + 6)
 JUMP_TIME = 0.6              # seconds the caught fish spends leaping before its card shows
+CARD_END = 2.0               # the card goes away and the fish drops into the bucket
+WIND_UP, RELEASE = 0.38, 0.55  # cast progress: rod swung back by WIND_UP, float let go at RELEASE
+BUCKET = (64, WATERLINE + 92)
 LINE_SAG = {"wait": 22, "bite": 8, "reel": 0, "caught": 0, "escaped": 34}
 ROD_BEND = {"wait": 0.12, "bite": 0.35, "reel": 0.75, "caught": 0.05, "escaped": 0.0}
 BANK = [(0, WATERLINE - 10), (250, WATERLINE - 10), (300, WATERLINE + 60), (300, HEIGHT), (0, HEIGHT)]
@@ -86,10 +89,13 @@ def line_curve(start, end, sag, steps=16):
     return points
 
 
-def rod_points(grip, bend, length=104, steps=8):
-    """Points along the rod from the grip; ``bend`` 0 is straight, 1 is pulled hard toward the water."""
+def rod_points(grip, bend, length=104, steps=8, angle=-52):
+    """Points along the rod from the grip; ``bend`` 0 is straight, 1 is pulled hard toward the water.
+
+    ``angle`` is the rod's direction in degrees (-90 straight up, 0 pointing at the water).
+    """
     x, y = grip
-    angle = math.radians(-52)
+    angle = math.radians(angle)
     points = [(round(x), round(y))]
     for index in range(1, steps + 1):
         angle += bend * 0.32 * (index / steps) ** 2
@@ -97,6 +103,30 @@ def rod_points(grip, bend, length=104, steps=8):
         y += math.sin(angle) * length / steps
         points.append((round(x), round(y)))
     return points
+
+
+def _ease(t):
+    return t * t * (3 - 2 * t)
+
+
+def cast_angle(t):
+    """The rod's angle ``t`` (0 → 1) of the way through a cast: wind up over the shoulder, whip forward, settle."""
+    if t < WIND_UP:
+        return -52 + (-128 + 52) * _ease(t / WIND_UP)
+    if t < RELEASE:
+        return -128 + (-22 + 128) * _ease((t - WIND_UP) / (RELEASE - WIND_UP))
+    return -22 + (-52 + 22) * _ease((t - RELEASE) / (1 - RELEASE))
+
+
+def cast_float_pos(tip, t):
+    """The float in flight, ``t`` (0 → 1) from the rod tip to where it lands."""
+    (x0, y0), (x1, y1) = tip, FLOAT_AT
+    return round(x0 + (x1 - x0) * t), round(y0 + (y1 - y0) * t - 340 * t * (1 - t))
+
+
+def arc_pos(start, end, t, height=120):
+    (x0, y0), (x1, y1) = start, end
+    return round(x0 + (x1 - x0) * t), round(y0 + (y1 - y0) * t - height * t * (1 - t))
 
 
 # --- the cached backdrop ----------------------------------------------------------------
@@ -295,7 +325,7 @@ def _bank(surface, info, rng):
             pygame.draw.line(surface, dark, (x, y), (x + dx, y - 6), 1)
         if info["flowers"] and rng.random() < 0.35:
             pygame.draw.circle(surface, rng.choice(info["flowers"]), (x + 5, y - 3), 2)
-    _bucket(surface, (64, WATERLINE + 92))
+    _bucket(surface, BUCKET)
 
 
 def _bucket(surface, bottom):
@@ -327,9 +357,15 @@ def draw_ambient(surface, world, phase, rain, clock):
                     x, y = (index * 157) % WIDTH, 16 + (index * 61) % 190
                     pygame.draw.line(surface, (240, 240, 255), (x - 2, y), (x + 2, y))
                     pygame.draw.line(surface, (240, 240, 255), (x, y - 2), (x, y + 2))
+    if not rain and phase != "night":
+        _birds(surface, phase, clock)
     if not info["snow"]:
+        _swimmers(surface, clock)
         _water_glints(surface, info, phase, rain, clock)
+        _leaping_fish(surface, info, phase, rain, clock)
         _reeds(surface, phase, clock)
+        if phase == "day" and not rain:
+            _dragonfly(surface, clock)
         if phase == "night" and not rain:
             for index in range(8):
                 x = 60 + (index * 83) % 260 + math.sin(clock * 0.7 + index) * 18
@@ -356,6 +392,76 @@ def _water_glints(surface, info, phase, rain, clock):
             width = 8 + (index % 3) * 6 + round(4 * math.sin(clock * 3 + index))
             x = sun_x + round(5 * math.sin(clock * 1.5 + index * 0.9))
             pygame.draw.line(surface, GLINT[phase], (x - width, y), (x + width, y), 2)
+
+
+_SHADOWS = {}
+
+
+def _shadow(fish_id, length, facing, alpha):
+    key = (fish_id, length, facing, alpha)
+    if key not in _SHADOWS:
+        image = pygame.Surface((length + 20, length), pygame.SRCALPHA)
+        draw_fish(image, (image.get_width() // 2, length // 2), fish_id, length, silhouette=True, facing=facing)
+        image.fill((255, 255, 255, alpha), special_flags=pygame.BLEND_RGBA_MULT)
+        _SHADOWS[key] = image
+    return _SHADOWS[key]
+
+
+def _swimmers(surface, clock):
+    """Two fish drifting lazily under the water."""
+    for index, (y, speed, start) in enumerate(((404, 16, 0), (458, -11, 260))):
+        span = WIDTH - 360
+        x = 340 + (start + clock * speed) % span if speed > 0 else 340 + span - (start - clock * speed) % span
+        y += round(math.sin(clock * 0.8 + index * 2) * 6)
+        image = _shadow("crucian", 40 - index * 8, 1 if speed > 0 else -1, 60)
+        surface.blit(image, image.get_rect(center=(round(x), y)))
+
+
+def _leaping_fish(surface, info, phase, rain, clock, period=5.5, air=0.7):
+    """Now and then a small fish jumps far out on the water."""
+    cycle, t = divmod(clock + 2.0, period)
+    rng = random.Random(int(cycle) * 7 + 3)
+    x, y = rng.randrange(560, WIDTH - 40), rng.randrange(WATERLINE + 16, WATERLINE + 60)
+    facing = rng.choice((-1, 1))
+    ring = mix(info["water"], (255, 255, 255), 0.4)
+    ring = tuple(a * b // 255 for a, b in zip(ring, LIGHT[phase]))
+    if t < air:
+        k = t / air
+        fx, fy = x + facing * round(40 * k), y - round(84 * k * (1 - k) * 2)
+        draw_fish(surface, (fx, fy), "crucian", 28, silhouette=True, facing=facing)
+        draw_splash(surface, (x, y), k * 1.6, ring, drops=5)
+    if air * 0.9 < t < air + 1.4:
+        draw_ripples(surface, (x + facing * 40, y), t - air, 2, 1.0, 22, ring)
+
+
+def _birds(surface, phase, clock):
+    color = (60, 64, 80) if phase == "day" else (90, 60, 70)
+    for index in range(3):
+        x = (clock * 34 + index * 26) % (WIDTH + 200) - 100
+        y = 110 + index * 14 - (index % 2) * 10
+        flap = round(math.sin(clock * 9 + index) * 4)
+        pygame.draw.lines(surface, color, False, [(x - 7, y - 2 + flap), (x, y + 2), (x + 7, y - 2 + flap)], 2)
+
+
+def _dragonfly(surface, clock):
+    x = 330 + math.sin(clock * 0.9) * 34 + math.sin(clock * 3.1) * 6
+    y = WATERLINE + 34 + math.sin(clock * 2.1) * 12
+    x, y = round(x), round(y)
+    wing = (220, 236, 250) if math.sin(clock * 40) > 0 else (190, 210, 236)
+    pygame.draw.ellipse(surface, wing, (x - 7, y - 5, 7, 4))
+    pygame.draw.ellipse(surface, wing, (x + 1, y - 5, 7, 4))
+    pygame.draw.line(surface, (60, 110, 190), (x - 6, y), (x + 6, y), 2)
+    pygame.draw.circle(surface, (40, 80, 150), (x + 6, y), 2)
+
+
+def draw_bucket_fish(surface, count):
+    """Fish tails poking out of the bucket, one per few fish caught (up to three)."""
+    x, y = BUCKET
+    for index in range(min(3, (count + 2) // 3)):
+        fx = x - 9 + index * 9
+        tail = [(fx, y - 34), (fx - 5, y - 46 + index * 2), (fx + 5, y - 46 + index * 2)]
+        pygame.draw.polygon(surface, (150, 140, 92), tail)
+        pygame.draw.polygon(surface, OUTLINE, tail, 1)
 
 
 def _reeds(surface, phase, clock):
@@ -394,9 +500,9 @@ def draw_weather(surface, frozen, clock):
         pygame.draw.line(surface, (186, 206, 236), (x, y), (x - 4, y + 13), 1)
 
 
-def draw_rod(surface, grip, bend):
+def draw_rod(surface, grip, bend, angle=-52):
     """A tapered rod with a cork grip and a reel; returns the tip."""
-    points = rod_points(grip, bend)
+    points = rod_points(grip, bend, angle=angle)
     for index, (start, end) in enumerate(zip(points, points[1:])):
         width = max(2, 6 - index * 4 // len(points))
         pygame.draw.line(surface, OUTLINE, start, end, width + 2)
@@ -429,7 +535,7 @@ def draw_ripples(surface, pos, clock, count, period, size, color):
 
 
 def draw_float(surface, pos, water):
-    """A red-and-white float sitting half under the water, with a little antenna."""
+    """A red-and-white float with a little antenna, half under ``water`` (None while it flies)."""
     x, y = pos
     pygame.draw.line(surface, OUTLINE, (x, y - 8), (x, y - 18), 3)
     pygame.draw.line(surface, (250, 214, 70), (x, y - 12), (x, y - 18), 1)
@@ -437,6 +543,8 @@ def draw_float(surface, pos, water):
     pygame.draw.circle(surface, (236, 72, 60), (x, y), 7, draw_top_left=True, draw_top_right=True)
     pygame.draw.circle(surface, (250, 250, 240), (x, y), 7, draw_bottom_left=True, draw_bottom_right=True)
     pygame.draw.circle(surface, (255, 150, 140), (x - 3, y - 3), 2)
+    if water is None:  # in the air: nothing to sink into
+        return
     cover = pygame.Rect(x - 11, y + 3, 22, 8)
     pygame.draw.ellipse(surface, water, cover)
     pygame.draw.line(surface, mix(water, (255, 255, 255), 0.5), (x - 9, y + 4), (x + 9, y + 4), 1)
