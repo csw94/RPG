@@ -2,7 +2,7 @@
 
 import pygame
 
-from gameplay.cooking import RECIPES, bonus_text, can_cook, cook, effect_text, needs
+from gameplay.cooking import RECIPES, bonus_text, can_cook, cook, effect_text, hints, is_unlocked, needs
 from scenes.base_scene import BaseScene
 from utils import ui
 from utils.fish_art import draw_fish, draw_ingredient
@@ -54,6 +54,11 @@ class CookingScene(BaseScene):
                             self.index = index
                             self.sfx("cursor")
 
+    def row_label(self, row):
+        if row == "rest":
+            return f"하룻밤 묵기  ·  {self.field.inn_price()}G"
+        return RECIPES[row]["name"] if is_unlocked(self.field, row) else "???"
+
     def _switch_tab(self):
         self.tab = "ingredient" if self.tab == "fish" else "fish"
         self.rows = ["rest", *tab_recipes(self.tab)]
@@ -100,17 +105,16 @@ class CookingScene(BaseScene):
         ui.frame(surface, pygame.Rect(20, 14, 760, 512), "walnut", border=8)
         self.text(surface, "여관 「졸린 곰」 · 로사의 부엌", (230, 42), 24, colors["gold"], True)
         gold = self.text(surface, f"{field.gold} G", (700, 42), 18, colors["cream"], True)
+        known = sum(is_unlocked(field, rid) for rid in RECIPES)
+        self.text(surface, f"아는 레시피 {known}/{len(RECIPES)}", (640, 87), 14, colors["cream"], True)
         for (tab, label), rect in zip(TABS, self.tab_rects()):
             self.button(surface, rect, label, tab == self.tab, 15)
         ui.coin(surface, (gold.left - 14, gold.centery))
         for index, (row, rect) in enumerate(zip(self.rows, self.row_rects())):
             body = ui.frame(surface, rect, "parchment", index == self.index)
-            if row == "rest":
-                label, soft, mark = f"하룻밤 묵기  ·  {field.inn_price()}G", False, ""
-            else:
-                recipe = RECIPES[row]
-                label, soft = recipe["name"], not can_cook(field, row)[0]
-                mark = "★" if row in field.recipes_cooked else ""
+            label = self.row_label(row)
+            soft = row != "rest" and not can_cook(field, row)[0]
+            mark = "★" if row in field.recipes_cooked else ""
             surface.blit(self.game.font(15).render(label, True, ui.INK_SOFT if soft else ui.INK),
                          (body.x + 12, body.y + 8))
             if mark:
@@ -137,6 +141,13 @@ class CookingScene(BaseScene):
             self._ink(surface, "하룻밤 묵기", (x, y), 20)
             self._ink(surface, f"{field.inn_price()}G · HP와 MP가 모두 회복됩니다.", (x, y + 34), 14, soft=True)
             self._ink(surface, "로사: 이불은 방금 햇볕에 말렸어요.", (x, y + 60), 14, soft=True)
+        elif not is_unlocked(field, row):
+            self._ink(surface, "??? (아직 모르는 요리)", (x, y), 20)
+            self._ink(surface, "필요한 재료를 모두 한 번씩 구하면 로사가 떠올려요.", (x, y + 32), 13, soft=True)
+            self._ink(surface, "힌트", (x, y + 66), 15)
+            for index, line in enumerate(hints(field, row)):
+                self._ink(surface, "· " + line, (x, y + 92 + index * 24), 13 if len(line) < 30 else 12,
+                          soft=line.endswith("있음"))
         else:
             recipe = RECIPES[row]
             self._ink(surface, recipe["name"], (x, y), 20)

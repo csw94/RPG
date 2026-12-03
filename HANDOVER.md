@@ -1,11 +1,26 @@
-# HANDOVER — Chronicles of Pixel (v0.28.0)
+# HANDOVER — Chronicles of Pixel (v0.29.0)
 
 ## 현재 상태
-- **최신 릴리즈:** v0.28.0 (태그 `v0.28.0`)
-  - 릴리즈: https://github.com/csw94/RPG/releases/tag/v0.28.0 , https://github.com/csw94/Star/releases/tag/v0.28.0 (같은 로컬 빌드 `ChroniclesOfPixel.exe`를 `gh`로 두 곳에 올림)
+- **최신 릴리즈:** v0.29.0 (태그 `v0.29.0`)
+  - 릴리즈: https://github.com/csw94/RPG/releases/tag/v0.29.0 , https://github.com/csw94/Star/releases/tag/v0.29.0 (같은 로컬 빌드 `ChroniclesOfPixel.exe`를 `gh`로 두 곳에 올림)
   - 소스 저장소 `csw94/RPG`는 아직 공개(비공개 전환 보류). 배포용 공개 저장소 `csw94/Star`에는 README와 EXE 릴리즈만 있음. 절차는 CLAUDE.md 참고
   - 로컬 EXE `dist\ChroniclesOfPixel.exe`도 같은 태그로 빌드함
-- 테스트 460개 모두 통과: `.venv\Scripts\python.exe -m unittest discover -s tests`
+- 테스트 471개 모두 통과: `.venv\Scripts\python.exe -m unittest discover -s tests`
+
+## 레시피 해금 (v0.29.0)
+- 설계: 설계안 A(재료 발견 해금, 사용자 선택)
+- 규칙(`gameplay/cooking.py`)
+  - `STARTER_RECIPES`(붕어 조림, 슬라임 젤리 푸딩)는 처음부터 앎
+  - `known_items(field)`: `fish_log`·`fish_bag`·`ingredient_log`·`ingredients`의 합. 필요한 것이 모두 여기 있으면 해금
+  - `is_unlocked`(시작·`recipes_unlocked`·`recipes_cooked`·발견 조건 중 하나), `learn_recipes`(새로 열린 id를 `recipes_unlocked`에 넣고 돌려줌), `learned_text`, `hints`(낚시터 `FISHING_PLACES` / 떨어뜨리는 적 이름)
+  - `can_cook`이 잠긴 요리를 거절함("아직 모르는 요리예요")
+- 연결
+  - 저장: `ingredient_log`(재료를 처음 얻은 기록), `recipes_unlocked`. 둘 다 2회차에 이어짐
+  - `FieldScene.__init__`에서 `learn_recipes`를 조용히 한 번 호출 → 예전 세이브도 기록만큼 해금됨
+  - `FieldScene.add_fish`가 새로 열린 레시피 id 목록을 돌려줌 → 낚시 결과 문구에 "새 레시피: ..." 추가
+  - `resolve_battle_victory`에서 재료를 얻으면 `ingredient_log`에 기록하고 보상 문구에 새 레시피를 붙임
+  - 부엌: 잠긴 줄은 `row_label` → "???", 오른쪽에 힌트. 위쪽에 "아는 레시피 n/17"
+- 테스트: `test_recipe_unlock`
 
 ## 도감에 재료 표시 (v0.28.0)
 - `StatusScene.bestiary_rows()`에 `drop`(재료 id 또는 None), `drop_known`(한 번 이상 처치)을 추가
@@ -322,6 +337,7 @@
   - 2회차는 너무 쉬웠음. 그래서 `CYCLE_STEP`을 적 HP +160%, 받는 피해 +60%로 올림. 이제 2회차 최종 보스 승률은 약 75%
 
 ## 릴리즈 기록
+- **v0.29.0:** 레시피 해금 추가(필요한 생선·재료를 모두 한 번씩 얻으면 새 요리 공개, 잠긴 요리는 ???와 힌트 표시)
 - **v0.28.0:** 도감에 적이 떨어뜨리는 요리 재료 표시(처치한 적만 공개)
 - **v0.27.0:** 적이 요리 재료 8종을 떨어뜨림, 특수 효과 재료 요리 8종(전투 시작 회복·승리 MP·상태이상 면역·골드 증가), 부엌 탭, 가방 요리 재료 칸, 로건이 재료도 사 줌
 - **v0.26.0:** 요리 추가(여관 로사의 부엌, 생선 요리 9종, 다음 몇 번의 전투 동안 능력치 상승), 로건이 물고기를 팔기 전에 물어봄, 업적 화면 겹침 수정, 요리 업적 추가
@@ -417,7 +433,7 @@
   - 이번 그래픽 개편을 직접 플레이로 확인: 주인공 색감, 집 크기와 위치, 토미 연출 속도(`gameplay/intro.py`의 `RUN_SPEED`, `LEAD_SPEED`)
   - 다른 NPC나 필드에도 `PLACES`/`house_art` 방식이나 `input_locked` 연출 연결점을 재사용할 수 있음
   - 낚시 후속: 직접 플레이로 난이도(`FISH`의 `zone`/`speed`, `BITE_WINDOW`) 확인, 낚시 관련 부탁
-  - 요리 후속: 효과 수치와 드롭 확률(`DROP_CHANCE`) 체감 확인, 요리를 밸런스 시뮬레이터에 반영, 레시피 해금(설계안 C)
+  - 요리 후속: 효과 수치와 드롭 확률(`DROP_CHANCE`) 체감 확인, 요리를 밸런스 시뮬레이터에 반영
   - `gameplay/equipment.py`에 `CONSUMABLES`가 같은 내용으로 두 번 정의돼 있음(동작에는 문제없음, 정리 대상)
   - 직접 플레이한 뒤의 피드백 반영: 소리 음량·곡 분위기(`SFX_VOLUME`, `MUSIC_VOLUME`, `MUSIC`), 난이도(`tools/balance_sim.py`로 다시 측정)
 

@@ -82,12 +82,17 @@ class FieldScene(BaseScene):
         from gameplay.ingredients import BAG_CAP, INGREDIENTS
         self.ingredients = {key: min(BAG_CAP, int(value)) for key, value in (state.get("ingredients") or {}).items()
                             if key in INGREDIENTS and int(value) > 0}
+        self.ingredient_log = {key for key in state.get("ingredient_log", ()) if key in INGREDIENTS}
         # Cooking: the meal now in effect (recipe id, battles left) and every dish ever cooked.
         from gameplay.cooking import RECIPES
         meal = state.get("meal") or {}
         self.meal = ({"id": meal["id"], "battles": int(meal.get("battles", 0))}
                      if meal.get("id") in RECIPES and int(meal.get("battles", 0)) > 0 else None)
         self.recipes_cooked = {key for key in state.get("recipes_cooked", ()) if key in RECIPES}
+        # Recipes Rosa knows; older saves learn whatever their records already allow, silently.
+        from gameplay.cooking import learn_recipes
+        self.recipes_unlocked = {key for key in state.get("recipes_unlocked", ()) if key in RECIPES}
+        learn_recipes(self)
         self.gold = int(state.get("gold", 0))
         self.atk = int(state.get("atk", 15))
         self.defense = int(state.get("defense", state.get("def", 5)))
@@ -373,7 +378,8 @@ class FieldScene(BaseScene):
                 "items": dict(self.items), "upgrades": dict(self.upgrades),
                 "books_read": sorted(self.books_read),
                 "fish_bag": dict(self.fish_bag), "fish_log": dict(self.fish_log),
-                "ingredients": dict(self.ingredients),
+                "ingredients": dict(self.ingredients), "ingredient_log": sorted(self.ingredient_log),
+                "recipes_unlocked": sorted(self.recipes_unlocked),
                 "meal": dict(self.meal) if self.meal else None, "recipes_cooked": sorted(self.recipes_cooked),
                 "hp": self.hp, "max_hp": self.max_hp,
                 "mp": self.mp, "max_mp": self.max_mp, "level": self.level, "xp": self.xp,
@@ -501,9 +507,12 @@ class FieldScene(BaseScene):
         return True, f"{info['name']} 사용: " + ", ".join(parts)
 
     def add_fish(self, fish_id):
+        """Keep a caught fish. Returns the recipes it unlocked."""
+        from gameplay.cooking import learn_recipes
         from gameplay.fishing import CREEL_CAP
         self.fish_log[fish_id] = self.fish_log.get(fish_id, 0) + 1
         self.fish_bag[fish_id] = min(CREEL_CAP, self.fish_bag.get(fish_id, 0) + 1)
+        return learn_recipes(self)
 
     def try_fishing(self):
         """Cast into the water the hero faces. Returns False when there is no water ahead."""
@@ -807,9 +816,13 @@ class FieldScene(BaseScene):
         gold = round(enemy["gold"] * difficulty_of(self)["gold"] * (1 + meal_effect(self, "gold", 0.0)))
         self.gold += gold
         drop = roll_drop(enemy_id, rng or random)
+        found = ""
         if drop:
+            from gameplay.cooking import learn_recipes, learned_text
             self.ingredients[drop] = min(BAG_CAP, self.ingredients.get(drop, 0) + 1)
-        found = f", {INGREDIENTS[drop]['name']}" if drop else ""
+            self.ingredient_log.add(drop)
+            learned = learn_recipes(self)
+            found = f", {INGREDIENTS[drop]['name']}" + (f" · {learned_text(learned)}" if learned else "")
         if enemy["potion_drop"] and self.potions < 10:
             self.potions = min(10, self.potions + enemy["potion_drop"])
         if enemy_id in SHRINES:

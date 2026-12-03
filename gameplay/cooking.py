@@ -95,8 +95,61 @@ def needs(recipe):
     return rows
 
 
+# --- unlocking ------------------------------------------------------------------------
+# Rosa knows these from the start; every other dish comes to her once the hero has held
+# each fish and ingredient it needs at least once.
+STARTER_RECIPES = ("crucian_stew", "jelly_pudding")
+FISHING_PLACES = {"village": "마을 연못", "field": "첫 들판의 호수와 강", "field_east": "바람 부는 숲길의 연못",
+                  "field_north": "서리 고원의 얼음호수"}
+
+
+def known_items(field):
+    """Every fish and ingredient the hero has ever had (records plus what is in the bag now)."""
+    return (set(getattr(field, "fish_log", {})) | set(getattr(field, "fish_bag", {}))
+            | set(getattr(field, "ingredient_log", ())) | set(getattr(field, "ingredients", {})))
+
+
+def is_unlocked(field, recipe_id):
+    if recipe_id in STARTER_RECIPES or recipe_id in getattr(field, "recipes_unlocked", ())             or recipe_id in getattr(field, "recipes_cooked", ()):
+        return True
+    known = known_items(field)
+    return all(item in known for _, item, _, _ in needs(RECIPES[recipe_id]))
+
+
+def learn_recipes(field):
+    """Add newly unlocked recipes to ``field.recipes_unlocked``; returns their ids (in menu order)."""
+    new = [rid for rid in RECIPES if rid not in field.recipes_unlocked and is_unlocked(field, rid)]
+    field.recipes_unlocked.update(new)
+    return new
+
+
+def learned_text(recipe_ids):
+    return "새 레시피: " + ", ".join(RECIPES[rid]["name"] for rid in recipe_ids) if recipe_ids else ""
+
+
+def hints(field, recipe_id):
+    """Where to find each fish / ingredient of a locked recipe that the hero has never had."""
+    from gameplay.enemies import ENEMIES
+    from gameplay.fishing import FISH
+    from gameplay.ingredients import DROPS
+
+    known, lines = known_items(field), []
+    for bag, item, _, name in needs(RECIPES[recipe_id]):
+        if item in known:
+            lines.append(f"{name}: 구해 본 적 있음")
+        elif bag == "fish_bag":
+            places = " · ".join(FISHING_PLACES[world] for world in FISH[item]["worlds"])
+            lines.append(f"???: {places}에서 낚이는 물고기")
+        else:
+            droppers = " · ".join(ENEMIES[enemy]["name"] for enemy, (drop, _) in DROPS.items() if drop == item)
+            lines.append(f"???: {droppers}이(가) 떨어뜨리는 재료")
+    return lines
+
+
 def can_cook(field, recipe_id):
     """(True, "") when the hero has the fish, ingredients and fee, else (False, Rosa's reason)."""
+    if not is_unlocked(field, recipe_id):
+        return False, "아직 모르는 요리예요. 재료를 모두 구해 오면 떠올릴 수 있을 거예요."
     recipe = RECIPES[recipe_id]
     missing = [f"{name} {count - getattr(field, bag).get(item, 0)}개"
                for bag, item, count, name in needs(recipe) if getattr(field, bag).get(item, 0) < count]

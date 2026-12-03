@@ -75,10 +75,13 @@ class FishingScene(BaseScene):
         self.settled = True
         if self.round.state == "caught":
             fish = FISH[self.round.fish]
+            from gameplay.cooking import learned_text
             first = self.round.fish not in self.field.fish_log
-            self.field.add_fish(self.round.fish)
+            learned = self.field.add_fish(self.round.fish)
             self.sfx("chest")
             self.message = f"{fish['name']}을(를) 낚았습니다! ({fish['price']}G)" + ("  · 새로운 물고기!" if first else "")
+            if learned:
+                self.message += f"  · {learned_text(learned)}"
             self.game.save_game()
         else:
             self.sfx("miss")
