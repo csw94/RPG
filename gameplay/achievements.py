@@ -20,6 +20,11 @@ def _fish():
     return FISH
 
 
+def _angler_chain():
+    from gameplay.quests import ANGLER_CHAIN
+    return ANGLER_CHAIN
+
+
 def _recipes():
     from gameplay.cooking import RECIPES
     return RECIPES
@@ -67,6 +72,16 @@ ACHIEVEMENTS = {
              "check": lambda f: set(_recipes()) <= set(getattr(f, "recipes_cooked", ()))},
     "contest_champion": {"name": "연못의 챔피언", "desc": "낚시 대회에서 우승했다",
                          "check": lambda f: getattr(f, "contest_wins", 0) >= 1},
+    "angler_apprentice": {"name": "명인의 제자", "desc": "브람의 부탁을 모두 들어줬다",
+                          "check": lambda f: all(f.sub_quests.get(q, {}).get("status") == "COMPLETED"
+                                                 for q in _angler_chain())},
+    "night_angler": {"name": "밤낚시꾼", "desc": "밤에만 낚이는 물고기를 모두 낚았다",
+                     "check": lambda f: all(fish in getattr(f, "fish_log", {})
+                                            for fish, info in _fish().items() if info.get("night"))},
+    "contest_regular": {"name": "대회 단골", "desc": "낚시 대회에서 3번 우승했다",
+                        "check": lambda f: getattr(f, "contest_wins", 0) >= 3},
+    "week_adventurer": {"name": "일주일 모험가", "desc": "모험 7일째를 맞이했다",
+                        "check": lambda f: getattr(f, "day", 1) >= 7},
     "ng_plus": {"name": "다시 별빛 아래", "desc": "2회차 모험을 시작했다",
                 "check": lambda f: getattr(f, "cycle", 1) >= 2},
 }
