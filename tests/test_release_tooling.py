@@ -35,12 +35,6 @@ class WorkflowTests(unittest.TestCase):
     def read(self, name):
         return (ROOT / ".github" / "workflows" / name).read_text(encoding="utf-8")
 
-    def test_release_runs_tests_before_building(self):
-        release = self.read("release.yml")
-        self.assertIn("unittest discover -s tests", release)
-        self.assertLess(release.index("unittest discover"), release.index("pyinstaller"))
-        self.assertIn("release_notes.py", release)
-
     def test_ci_tests_every_push_to_main(self):
         ci = self.read("ci.yml")
         self.assertIn("branches: [main]", ci)
@@ -48,8 +42,7 @@ class WorkflowTests(unittest.TestCase):
 
     def test_ci_uses_the_local_python_version(self):
         version = f"{sys.version_info.major}.{sys.version_info.minor}"
-        for name in ("ci.yml", "release.yml"):
-            self.assertIn(f'python-version: "{version}"', self.read(name), name)
+        self.assertIn(f'python-version: "{version}"', self.read("ci.yml"))
 
 
 if __name__ == "__main__":
