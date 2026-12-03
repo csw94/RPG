@@ -22,13 +22,17 @@ PRIZES = {1: {"gold": 60}, 2: {"gold": 30}, 3: {"gold": 10}, 4: {}}
 FIRST_WIN_BONUS = {"high_potions": 2}
 
 
-def rival_score(skill, rng=random):
-    score = 0
+def rival_casts(skill, rng=random):
+    """A rival's whole contest decided up front: per cast the fish landed, or None."""
+    casts = []
     for _ in range(CASTS):
         fish = pick_fish(POND, rng)
-        if rng.random() < catch_chance(fish) * skill:
-            score += FISH[fish]["price"]
-    return score
+        casts.append(fish if rng.random() < catch_chance(fish) * skill else None)
+    return casts
+
+
+def rival_score(skill, rng=random):
+    return sum(FISH[fish]["price"] for fish in rival_casts(skill, rng) if fish)
 
 
 def place_of(score, rival_scores):
@@ -61,10 +65,17 @@ def award(field, place, score):
 
 
 class Contest:
-    def __init__(self):
+    def __init__(self, rng=random):
         self.casts_left = CASTS
         self.score = 0
         self.catches = []  # fish ids landed (released afterwards)
+        # Rivals' casts are rolled now and revealed one per hero cast, so the live board
+        # and the final standings always agree.
+        self.rival_casts = [rival_casts(rival["skill"], rng) for rival in RIVALS]
+
+    @property
+    def thrown(self):
+        return CASTS - self.casts_left
 
     @property
     def finished(self):
@@ -77,8 +88,18 @@ class Contest:
             self.catches.append(fish)
             self.score += FISH[fish]["price"]
 
-    def standings(self, rng=random):
-        """[(name, score, is_hero)] best first; the hero wins ties."""
-        rows = [(rival["name"], rival_score(rival["skill"], rng), False) for rival in RIVALS]
+    def last_catches(self):
+        """[(rival name, fish or None)] for the cast just revealed."""
+        if not self.thrown:
+            return []
+        return [(rival["name"], casts[self.thrown - 1]) for rival, casts in zip(RIVALS, self.rival_casts)]
+
+    def board(self):
+        """[(name, score so far, is_hero)] best first; the hero wins ties."""
+        rows = [(rival["name"], sum(FISH[f]["price"] for f in casts[:self.thrown] if f), False)
+                for rival, casts in zip(RIVALS, self.rival_casts)]
         rows.append(("나", self.score, True))
         return sorted(rows, key=lambda row: (-row[1], not row[2]))
+
+    def standings(self):
+        return self.board()

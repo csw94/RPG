@@ -1,11 +1,11 @@
-# HANDOVER — Chronicles of Pixel (v0.31.0)
+# HANDOVER — Chronicles of Pixel (v0.32.0)
 
 ## 현재 상태
-- **최신 릴리즈:** v0.31.0 (태그 `v0.31.0`)
-  - 릴리즈: https://github.com/csw94/RPG/releases/tag/v0.31.0 , https://github.com/csw94/Star/releases/tag/v0.31.0 (같은 로컬 빌드 `ChroniclesOfPixel.exe`를 `gh`로 두 곳에 올림)
+- **최신 릴리즈:** v0.32.0 (태그 `v0.32.0`)
+  - 릴리즈: https://github.com/csw94/RPG/releases/tag/v0.32.0 , https://github.com/csw94/Star/releases/tag/v0.32.0 (같은 로컬 빌드 `ChroniclesOfPixel.exe`를 `gh`로 두 곳에 올림)
   - 소스 저장소 `csw94/RPG`는 아직 공개(비공개 전환 보류). 배포용 공개 저장소 `csw94/Star`에는 README와 EXE 릴리즈만 있음. 절차는 CLAUDE.md 참고
   - 로컬 EXE `dist\ChroniclesOfPixel.exe`도 같은 태그로 빌드함
-- 테스트 502개 모두 통과: `.venv\Scripts\python.exe -m unittest discover -s tests`
+- 테스트 505개 모두 통과: `.venv\Scripts\python.exe -m unittest discover -s tests`
 
 ## 낚시 대회 (v0.31.0)
 - 설계: 설계안 C(라이벌 순위, 사용자 선택). 규칙은 `gameplay/contest.py`
@@ -18,6 +18,9 @@
 - 기록: `contest_best`, `contest_wins` 저장·NG+ 유지, 낚시 탭 하단 표시. 업적 `contest_champion`(연못의 챔피언)
 - `catch_chance`를 `tools/balance_sim.py`에서 `gameplay/fishing.py`로 옮김(시뮬레이터는 import)
 - 테스트: `test_fishing_contest`
+- v0.32.0 실시간 순위판: `Contest(rng)`가 시작할 때 라이벌 5번 결과(`rival_casts`, 물고기 id 또는 None)를 미리 정하고,
+  주인공이 한 번 던질 때마다 한 번씩 공개(`board()`, `last_catches()`). 그래서 최종 `standings()`는 대회 중 순위판과 항상 같음
+  - 화면: 오른쪽 위 순위판(대회 n/5, 4명 순위·점수, "라이벌: …" 소식은 쉼표에서 줄바꿈). 결과 카드가 뜨면 순위판은 숨김
 
 ## 낚시꾼 브람의 연속 부탁 (v0.30.0)
 - 설계: 설계안 A(연못가 낚시꾼 NPC 연속 부탁, 사용자 선택)
@@ -374,6 +377,7 @@
   - 2회차는 너무 쉬웠음. 그래서 `CYCLE_STEP`을 적 HP +160%, 받는 피해 +60%로 올림. 이제 2회차 최종 보스 승률은 약 75%
 
 ## 릴리즈 기록
+- **v0.32.0:** 낚시 대회 중 실시간 순위판(라이벌도 한 번씩 던지고 점수·방금 낚은 물고기 표시)
 - **v0.31.0:** 브람의 낚시 대회(참가비 20G, 5번 던져 라이벌 3명과 순위 경쟁, 등수별 상품·첫 우승 보너스), 업적 연못의 챔피언
 - **v0.30.0:** 연못가 낚시꾼 브람의 연속 부탁 3개(붕어·금빛 잉어 건네기, 물고기 6종), 보상 장신구 명인의 찌(낚시 초록 칸 +40%)
 - **v0.29.0:** 레시피 해금 추가(필요한 생선·재료를 모두 한 번씩 얻으면 새 요리 공개, 잠긴 요리는 ???와 힌트 표시)

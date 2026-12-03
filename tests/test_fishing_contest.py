@@ -114,6 +114,27 @@ class RuleTests(unittest.TestCase):
             contest.record(None)
         self.assertTrue(contest.finished)
 
+    def test_rivals_reveal_one_cast_at_a_time(self):
+        contest = Contest(random.Random(3))
+        self.assertTrue(all(score == 0 for _, score, hero in contest.board() if not hero))
+        totals = {rival["name"]: sum(FISH[f]["price"] for f in casts if f)
+                  for rival, casts in zip(RIVALS, contest.rival_casts)}
+        contest.record("crucian")
+        for (rival, casts) in zip(RIVALS, contest.rival_casts):
+            shown = dict((name, score) for name, score, _ in contest.board())[rival["name"]]
+            self.assertEqual(shown, FISH[casts[0]]["price"] if casts[0] else 0)
+        self.assertEqual(len(contest.last_catches()), len(RIVALS))
+        for _ in range(CASTS - 1):
+            contest.record(None)
+        final = {name: score for name, score, hero in contest.standings() if not hero}
+        self.assertEqual(final, totals)  # the live board and the result agree
+
+    def test_board_is_sorted_with_hero_first_on_ties(self):
+        contest = Contest(random.Random(3))
+        rows = contest.board()
+        self.assertEqual([score for _, score, _ in rows], sorted((s for _, s, _ in rows), reverse=True))
+        self.assertTrue(rows[0][2])  # everyone on 0: the hero leads the tie
+
     def test_award_pays_prizes_and_keeps_records(self):
         _, field = village(gold=0)
         self.assertTrue(award(field, 1, 120))  # first win: the keepsake comes too
@@ -198,6 +219,13 @@ class ContestSceneTests(unittest.TestCase):
         game, scene, fishing = self.start()
         miss(fishing)
         fishing.draw(pygame.Surface((800, 600)))
+
+    def test_message_mentions_rival_catches(self):
+        game, scene, fishing = self.start()
+        miss(fishing)
+        caught = [(name, fish) for name, fish in fishing.contest.last_catches() if fish]
+        for name, fish in caught:
+            self.assertIn(FISH[fish]["name"], fishing.rival_news)
 
 
 class RecordTests(unittest.TestCase):

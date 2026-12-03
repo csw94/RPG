@@ -35,7 +35,8 @@ class FishingScene(BaseScene):
         self.message = ""
         # Bram's contest: a fixed number of casts, catches released, then the standings.
         from gameplay.contest import Contest
-        self.contest = Contest() if contest else None
+        self.contest = Contest(rng) if contest else None
+        self.rival_news = ""  # what the rivals landed on the last cast
         self.standings = None
         self.place = None
         self.cast()
@@ -103,6 +104,8 @@ class FishingScene(BaseScene):
         """A contest cast: score it (the fish goes back), and post the standings after the last one."""
         caught = self.round.fish if self.round.state == "caught" else None
         self.contest.record(caught)
+        news = [f"{name.split()[-1]} {FISH[fish]['name']}" for name, fish in self.contest.last_catches() if fish]
+        self.rival_news = "라이벌: " + (", ".join(news) if news else "모두 허탕")
         if caught:
             self.sfx("chest")
             self.message = f"{FISH[caught]['name']}! +{FISH[caught]['price']}점 (놓아주었습니다)"
@@ -113,7 +116,7 @@ class FishingScene(BaseScene):
             self.message += f"  · 남은 기회 {self.contest.casts_left}번"
             return
         from gameplay.contest import award, prize_text
-        self.standings = self.contest.standings(self.rng)
+        self.standings = self.contest.standings()
         self.place = next(index for index, row in enumerate(self.standings, 1) if row[2])
         first_win = award(self.field, self.place, self.contest.score)
         self.sfx("victory" if self.place == 1 else "confirm")
@@ -196,13 +199,29 @@ class FishingScene(BaseScene):
 
     def _draw_contest(self, surface):
         from gameplay.contest import CASTS
-        banner = ui.frame(surface, pygame.Rect(470, 12, 316, 60), "parchment")
-        thrown = CASTS - self.contest.casts_left
-        surface.blit(self.game.font(17).render(f"낚시 대회  {thrown}/{CASTS}번째", True, ui.INK), (banner.x + 12, banner.y + 6))
-        surface.blit(self.game.font(15).render(f"점수 {self.contest.score}점", True, (60, 110, 60)),
-                     (banner.x + 12, banner.y + 28))
-        if self.standings is None:
+        if self.standings is not None:
+            self._draw_results(surface)
             return
+        board = ui.frame(surface, pygame.Rect(506, 12, 280, 168), "parchment")
+        thrown = self.contest.thrown
+        surface.blit(self.game.font(17).render(f"낚시 대회  {thrown}/{CASTS}번째", True, ui.INK), (board.x + 12, board.y + 6))
+        for index, (name, score, hero) in enumerate(self.contest.board()):
+            y = board.y + 34 + index * 21
+            color = (60, 110, 60) if hero else ui.INK
+            surface.blit(self.game.font(15).render(f"{index + 1}. {name}", True, color), (board.x + 12, y))
+            points = self.game.font(15).render(f"{score}점", True, color)
+            surface.blit(points, points.get_rect(topright=(board.right - 12, y)))
+        font, lines = self.game.font(13), [""]
+        for part in self.rival_news.split(", ") if self.rival_news else ():  # wrap at commas
+            joined = f"{lines[-1]}, {part}" if lines[-1] else part
+            if lines[-1] and font.size(joined)[0] > board.width - 24:
+                lines.append(part)
+            else:
+                lines[-1] = joined
+        for row, line in enumerate(lines):
+            surface.blit(font.render(line, True, ui.INK_SOFT), (board.x + 12, board.y + 122 + row * 18))
+
+    def _draw_results(self, surface):
         card = ui.frame(surface, pygame.Rect(230, 90, 340, 220), "parchment", True)
         title = self.game.font(22).render("대회 결과", True, ui.INK)
         surface.blit(title, title.get_rect(midtop=(card.centerx, card.y + 10)))
