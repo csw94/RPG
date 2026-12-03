@@ -71,6 +71,12 @@ class BattleEngine:
         self.thawed = False  # a hero who just lost a turn to ice can't be refrozen at once
         self.result = None
         self.log = []
+        self.opening = []  # lines shown as the battle opens (e.g. a meal's heal)
+        from gameplay.cooking import meal_effect
+        heal = min(meal_effect(field, "start_heal"), field.max_hp - field.hp)
+        if heal > 0:
+            field.hp += heal
+            self.opening.append(f"든든한 식사 덕분에 HP {heal} 회복!")
 
     # --- helpers ------------------------------------------------------------------
     @property
@@ -122,7 +128,7 @@ class BattleEngine:
 
     def _apply_status(self, events, target, status, turns, text=None):
         if target == "hero" and status in self.field.immunities:
-            self._emit(events, type="message", text=f"장비가 {STATUS_NAMES[status]}을(를) 막아냈다!")
+            self._emit(events, type="message", text=f"{STATUS_NAMES[status]}을(를) 막아냈다!")
             return
         self.statuses[target][status] = turns
         who = "적" if target == "enemy" else "수호자"
@@ -224,6 +230,7 @@ class BattleEngine:
                 return events
             self.result = "flee"
             self._tally("flees")
+            self._end_meal_battle()
             self._emit(events, type="flee", text="전투에서 도망쳤다.")
             return events
         else:
@@ -278,7 +285,10 @@ class BattleEngine:
         stats = getattr(self.field, "stats", None)
         if stats is not None:
             stats[key] = stats.get(key, 0) + 1
-        if hasattr(self.field, "finish_meal_battle"):  # every ended battle uses up a meal charge
+
+    def _end_meal_battle(self):
+        """Every ended battle (won, lost or fled) uses up one battle of the current meal."""
+        if hasattr(self.field, "finish_meal_battle"):
             self.field.finish_meal_battle()
 
     def _check_phase(self, events):
@@ -343,8 +353,11 @@ class BattleEngine:
             book[self.enemy["id"]] = book.get(self.enemy["id"], 0) + 1
         self.enemy_hp = 0
         self._emit(events, type="defeat", target="enemy", text=f"{self.enemy['name']} 격파!")
-        field.mp = min(field.max_mp, field.mp + VICTORY_MP + field.accessory_info.get("victory_mp", 0))
-        reward = field.resolve_battle_victory(self.enemy["id"])
+        from gameplay.cooking import meal_effect
+        field.mp = min(field.max_mp, field.mp + VICTORY_MP + field.accessory_info.get("victory_mp", 0)
+                       + meal_effect(field, "victory_mp"))
+        reward = field.resolve_battle_victory(self.enemy["id"], rng=self.rng)
+        self._end_meal_battle()
         if self.enemy["id"] == "final_boss":
             field.pending_epilogue = True
         xp = round(self.enemy.get("xp", 0) * self.difficulty.get("xp", 1.0))
@@ -369,5 +382,6 @@ class BattleEngine:
         field.player.update(x=float(VillageScene.START[0]), y=float(VillageScene.START[1]))
         field.world = "village"
         field.message = "힘겹게 깨어나 오크밸리로 돌아왔다. 마을 집의 침대에서 쉬면 회복된다."
+        self._end_meal_battle()
         self._emit(events, type="lose", text="의식을 잃었다...")
         return events

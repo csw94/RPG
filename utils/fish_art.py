@@ -36,3 +36,65 @@ def draw_fish(surface, center, fish_id, length=48, silhouette=False, facing=1):
         pygame.draw.circle(surface, (250, 250, 240), eye, max(2, length // 14))
         pygame.draw.circle(surface, OUTLINE, eye, max(1, length // 28))
     return rect
+
+
+def draw_ingredient(surface, center, item_id, size=40, silhouette=False):
+    """A simple outlined icon for an enemy ingredient, about ``size`` pixels across."""
+    from gameplay.ingredients import INGREDIENTS
+
+    info = INGREDIENTS[item_id]
+    main, light, dark = ((SHADOW,) * 3) if silhouette else info["colors"]
+    cx, cy = center
+    s = size // 2
+
+    def shape(points, color):
+        pygame.draw.polygon(surface, color, points)
+        pygame.draw.polygon(surface, OUTLINE, points, 2)
+
+    kind = info["shape"]
+    if kind == "blob":  # wobbly jelly
+        rect = pygame.Rect(cx - s, cy - s * 2 // 3, s * 2, s * 4 // 3)
+        pygame.draw.ellipse(surface, main, rect)
+        pygame.draw.ellipse(surface, light, (cx - s // 2, cy - s // 2, s // 2, s // 3))
+        pygame.draw.ellipse(surface, OUTLINE, rect, 2)
+    elif kind == "meat":  # drumstick with a bone
+        pygame.draw.line(surface, OUTLINE, (cx, cy), (cx + s, cy + s * 2 // 3), 8)
+        pygame.draw.line(surface, (240, 232, 214), (cx, cy), (cx + s, cy + s * 2 // 3), 4)
+        rect = pygame.Rect(cx - s, cy - s * 3 // 4, s * 3 // 2, s * 5 // 4)
+        pygame.draw.ellipse(surface, main, rect)
+        pygame.draw.ellipse(surface, light, (rect.x + 5, rect.y + 4, rect.width // 3, rect.height // 4))
+        pygame.draw.ellipse(surface, OUTLINE, rect, 2)
+    elif kind == "cap":  # mushroom
+        shape([(cx - s // 4, cy), (cx + s // 4, cy), (cx + s // 4, cy + s), (cx - s // 4, cy + s)], light)
+        pygame.draw.circle(surface, main, (cx, cy), s, draw_top_left=True, draw_top_right=True)
+        pygame.draw.circle(surface, OUTLINE, (cx, cy), s, 2, draw_top_left=True, draw_top_right=True)
+        pygame.draw.line(surface, OUTLINE, (cx - s, cy), (cx + s, cy), 2)
+        for dx, dy in ((-s // 2, -s // 2), (s // 3, -s * 2 // 3), (s // 2 + 2, -s // 4)):
+            pygame.draw.circle(surface, light, (cx + dx, cy + dy), max(2, s // 6))
+    elif kind == "pouch":  # tied sack
+        shape([(cx - s // 3, cy - s * 2 // 3), (cx + s // 3, cy - s * 2 // 3), (cx + s, cy + s * 2 // 3),
+               (cx - s, cy + s * 2 // 3)], main)
+        pygame.draw.line(surface, dark, (cx - s // 2, cy - s // 3), (cx + s // 2, cy - s // 3), 3)
+        pygame.draw.circle(surface, light, (cx, cy - s * 2 // 3), max(3, s // 4))
+        pygame.draw.circle(surface, OUTLINE, (cx, cy - s * 2 // 3), max(3, s // 4), 2)
+    elif kind == "tail":  # curled scorpion tail with a stinger
+        for index in range(4):
+            x = cx - s + index * s // 2
+            y = cy + s // 3 - (index * index) * s // 10
+            pygame.draw.circle(surface, main, (x, y), s // 3)
+            pygame.draw.circle(surface, OUTLINE, (x, y), s // 3, 2)
+        shape([(cx + s // 2, cy - s // 2), (cx + s, cy - s), (cx + s * 3 // 4, cy - s // 4)], dark)
+    elif kind == "wing":  # bat wing
+        shape([(cx - s, cy - s // 2), (cx + s, cy - s // 2), (cx + s * 2 // 3, cy + s // 2), (cx + s // 3, cy + s // 4),
+               (cx, cy + s // 2), (cx - s // 3, cy + s // 4), (cx - s * 2 // 3, cy + s // 2)], main)
+        for x in (-s // 3, 0, s // 3):
+            pygame.draw.line(surface, light, (cx, cy - s // 2), (cx + x * 2, cy + s // 3), 1)
+    elif kind == "pepper":
+        shape([(cx - s, cy - s // 3), (cx - s // 3, cy - s // 2), (cx + s, cy + s // 3), (cx + s // 2, cy + s // 2),
+               (cx - s // 2, cy + s // 6)], main)
+        pygame.draw.line(surface, light, (cx - s // 2, cy - s // 4), (cx + s // 3, cy + s // 6), 2)
+        shape([(cx - s, cy - s // 3), (cx - s - 4, cy - s), (cx - s // 2, cy - s // 2)], dark)
+    else:  # crystal
+        shape([(cx, cy - s), (cx + s * 2 // 3, cy - s // 4), (cx + s // 3, cy + s), (cx - s // 3, cy + s),
+               (cx - s * 2 // 3, cy - s // 4)], main)
+        shape([(cx, cy - s), (cx + s // 4, cy - s // 4), (cx, cy + s), (cx - s // 4, cy - s // 4)], light)

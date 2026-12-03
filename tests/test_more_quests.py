@@ -117,6 +117,7 @@ class LoganQuestTests(unittest.TestCase):
         self.assertEqual(game.shop_opened, 1)
         for _ in range(3):
             scene.resolve_battle_victory("magma_slime")
+        scene.ingredients.clear()  # random drops would make Logan offer to buy them first
         self.talk(scene)
         self.assertEqual(scene.sub_quests["sq_magma_ore"]["status"], "COMPLETED")
         self.assertIn("ember_bracelet", scene.owned_accessories)

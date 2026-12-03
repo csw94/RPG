@@ -1,11 +1,27 @@
-# HANDOVER — Chronicles of Pixel (v0.26.0)
+# HANDOVER — Chronicles of Pixel (v0.27.0)
 
 ## 현재 상태
-- **최신 릴리즈:** v0.26.0 (태그 `v0.26.0`)
-  - 릴리즈: https://github.com/csw94/RPG/releases/tag/v0.26.0 , https://github.com/csw94/Star/releases/tag/v0.26.0 (같은 로컬 빌드 `ChroniclesOfPixel.exe`를 `gh`로 두 곳에 올림)
+- **최신 릴리즈:** v0.27.0 (태그 `v0.27.0`)
+  - 릴리즈: https://github.com/csw94/RPG/releases/tag/v0.27.0 , https://github.com/csw94/Star/releases/tag/v0.27.0 (같은 로컬 빌드 `ChroniclesOfPixel.exe`를 `gh`로 두 곳에 올림)
   - 소스 저장소 `csw94/RPG`는 아직 공개(비공개 전환 보류). 배포용 공개 저장소 `csw94/Star`에는 README와 EXE 릴리즈만 있음. 절차는 CLAUDE.md 참고
   - 로컬 EXE `dist\ChroniclesOfPixel.exe`도 같은 태그로 빌드함
-- 테스트 443개 모두 통과: `.venv\Scripts\python.exe -m unittest discover -s tests`
+- 테스트 459개 모두 통과: `.venv\Scripts\python.exe -m unittest discover -s tests`
+
+## 적 재료와 재료 요리 (v0.27.0)
+- 설계: 설계안 B(새 효과 재료 요리) + 남는 재료는 로건에게 판매(사용자 선택)
+- 재료(`gameplay/ingredients.py`): `INGREDIENTS` 8종(이름, 판매가, 아이콘 `shape`/`colors`), `DROPS`(적 id → (재료, 확률 0.35)), `roll_drop`, `sale_value`
+  - 보스는 떨어뜨리지 않음. 해골 병사·심연 기사도 없음
+  - `FieldScene.resolve_battle_victory(enemy_id, rng=None)`에서 굴림. 엔진은 자기 `rng`를 넘김. 보상 문구 끝에 재료 이름이 붙음
+  - 저장: `ingredients`(종류당 최대 99). 2회차에는 이어지지 않음
+- 재료 요리(`gameplay/cooking.py`): 레시피에 `ingredients`와 `effects`가 있음. 모든 레시피는 `fish`와 `bonus` 키를 가짐(빈 dict 가능)
+  - `effects`: `start_heal`(전투 시작 HP), `victory_mp`(승리 MP), `immune`(poison/burn/stun), `gold`(골드 배율 추가분)
+  - `needs(recipe)`로 생선·재료를 함께 다룸. `effect_text`, `meal_text`, `meal_effect(field, effect)`
+  - 연결: `BattleEngine.__init__`(시작 회복, `engine.opening` → 전투 첫 문구), `_win`(MP), `FieldScene.immunities`, `resolve_battle_victory`(골드)
+  - **식사 횟수 차감 위치를 `_tally`에서 전투 끝(`_win` 보상 처리 뒤, `_lose`, 도망)으로 옮김**. 마지막 전투에서도 MP·골드 효과가 적용되게 하려는 것
+  - 면역 메시지는 장비/식사 공통으로 "독을(를) 막아냈다!" 형태로 바뀜
+- 화면: 로사의 부엌에 탭(생선 요리/재료 요리, ←→). 가방에 "요리 재료" 칸(생선과 재료, Enter는 안내 문구만). 재료 아이콘은 `utils/fish_art.py` `draw_ingredient`
+- 로건: 생선과 재료를 함께 팔지 물어봄
+- 테스트: `test_ingredients`. 드롭이 무작위라 `test_more_quests`의 로건 테스트에서 재료를 비우게 함, `test_bag`의 칸 목록에 "요리 재료" 추가
 
 ## 요리 (v0.26.0)
 - 설계: 식사 버프 방식(사용자 선택). 요리 장소는 여관 로사. 기본 재료는 아이템이 아니라 재료값(골드 `fee`)으로 냄
@@ -301,6 +317,7 @@
   - 2회차는 너무 쉬웠음. 그래서 `CYCLE_STEP`을 적 HP +160%, 받는 피해 +60%로 올림. 이제 2회차 최종 보스 승률은 약 75%
 
 ## 릴리즈 기록
+- **v0.27.0:** 적이 요리 재료 8종을 떨어뜨림, 특수 효과 재료 요리 8종(전투 시작 회복·승리 MP·상태이상 면역·골드 증가), 부엌 탭, 가방 요리 재료 칸, 로건이 재료도 사 줌
 - **v0.26.0:** 요리 추가(여관 로사의 부엌, 생선 요리 9종, 다음 몇 번의 전투 동안 능력치 상승), 로건이 물고기를 팔기 전에 물어봄, 업적 화면 겹침 수정, 요리 업적 추가
 - **v0.25.0:** 낚시 추가(물고기 9종, 입질·바늘 멈추기 미니게임, 로건에게 판매), 상태 화면 낚시 페이지, 낚시 업적 2개
 - **v0.24.0:** 주인공 새 디자인(갑옷마다 옷 색 변화), 집마다 다른 모습(부품 조합), 비대칭 마을 배치, 새 게임 시작 연출(토미의 길 안내), 타이틀에서 세이브 삭제
@@ -394,7 +411,7 @@
   - 이번 그래픽 개편을 직접 플레이로 확인: 주인공 색감, 집 크기와 위치, 토미 연출 속도(`gameplay/intro.py`의 `RUN_SPEED`, `LEAD_SPEED`)
   - 다른 NPC나 필드에도 `PLACES`/`house_art` 방식이나 `input_locked` 연출 연결점을 재사용할 수 있음
   - 낚시 후속: 직접 플레이로 난이도(`FISH`의 `zone`/`speed`, `BITE_WINDOW`) 확인, 낚시 관련 부탁
-  - 요리 후속: 효과 수치 체감 확인(`RECIPES`), 적이 떨어뜨리는 재료(설계안 C), 요리를 밸런스 시뮬레이터에 반영
+  - 요리 후속: 효과 수치와 드롭 확률(`DROP_CHANCE`) 체감 확인, 요리를 밸런스 시뮬레이터에 반영, 도감에 떨어뜨리는 재료 표시, 레시피 해금(설계안 C)
   - `gameplay/equipment.py`에 `CONSUMABLES`가 같은 내용으로 두 번 정의돼 있음(동작에는 문제없음, 정리 대상)
   - 직접 플레이한 뒤의 피드백 반영: 소리 음량·곡 분위기(`SFX_VOLUME`, `MUSIC_VOLUME`, `MUSIC`), 난이도(`tools/balance_sim.py`로 다시 측정)
 

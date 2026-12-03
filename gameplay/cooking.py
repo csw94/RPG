@@ -28,6 +28,31 @@ RECIPES = {
     "star_salmon_course": {"name": "별빛 연어 정찬", "fish": {"star_salmon": 1, "trout": 1}, "fee": 60,
                            "battles": 6, "bonus": {"attack": 8, "defense": 6, "evasion": 6},
                            "desc": "로사가 평생 한 번 만들어 본다는 요리."},
+    # Dishes from enemy ingredients: special effects instead of stat boosts.
+    "jelly_pudding": {"name": "슬라임 젤리 푸딩", "fish": {}, "ingredients": {"slime_jelly": 2}, "fee": 10,
+                      "battles": 4, "bonus": {}, "effects": {"victory_mp": 3},
+                      "desc": "말랑한 푸딩이 머리를 맑게 한다."},
+    "wolf_stew": {"name": "늑대 고기 스튜", "fish": {}, "ingredients": {"wolf_meat": 2}, "fee": 20,
+                  "battles": 4, "bonus": {}, "effects": {"start_heal": 25},
+                  "desc": "뭉근히 끓인 스튜. 싸움 전에 기운이 돈다."},
+    "mushroom_soup": {"name": "버섯 크림 수프", "fish": {}, "ingredients": {"mushroom_cap": 2}, "fee": 15,
+                      "battles": 4, "bonus": {}, "effects": {"immune": "poison", "victory_mp": 2},
+                      "desc": "독버섯으로 끓였는데 독에 강해진다니."},
+    "spiced_fish_rice": {"name": "향신료 생선 볶음밥", "fish": {"crucian": 1}, "ingredients": {"spice_pouch": 2},
+                         "fee": 20, "battles": 5, "bonus": {}, "effects": {"gold": 0.3},
+                         "desc": "먹고 나면 이상하게 운이 좋아진다."},
+    "bat_wing_crisps": {"name": "박쥐 날개 튀김", "fish": {}, "ingredients": {"bat_wing": 2}, "fee": 15,
+                        "battles": 4, "bonus": {}, "effects": {"gold": 0.2, "victory_mp": 2},
+                        "desc": "동굴 탐험가들의 야식."},
+    "scorpion_skewers": {"name": "전갈 꼬리 꼬치", "fish": {}, "ingredients": {"scorpion_tail": 2}, "fee": 25,
+                         "battles": 4, "bonus": {}, "effects": {"immune": "poison", "start_heal": 20},
+                         "desc": "협곡 사람들의 보양식."},
+    "pepper_stew": {"name": "용암 고추 찌개", "fish": {}, "ingredients": {"fire_pepper": 2}, "fee": 30,
+                    "battles": 5, "bonus": {}, "effects": {"immune": "burn", "start_heal": 30},
+                    "desc": "입안이 불타지만 불길은 무섭지 않다."},
+    "frost_sorbet": {"name": "서리 결정 빙수", "fish": {}, "ingredients": {"frost_crystal": 2}, "fee": 30,
+                     "battles": 5, "bonus": {}, "effects": {"immune": "stun", "victory_mp": 3},
+                     "desc": "머리가 띵할 만큼 차가워서 얼어붙지 않는다."},
 }
 
 STAT_NAMES = {"attack": "공격력", "defense": "방어력", "evasion": "회피"}
@@ -38,15 +63,45 @@ def bonus_text(bonus):
                       for stat, value in bonus.items())
 
 
-def can_cook(field, recipe_id):
-    """(True, "") when the hero has the fish and the fee, else (False, Rosa's reason)."""
-    from gameplay.fishing import FISH
+STATUS_NAMES = {"poison": "독", "burn": "화상", "stun": "빙결·기절"}
 
+
+def effect_text(recipe):
+    """Special effects of an ingredient dish, in words."""
+    effects, parts = recipe.get("effects", {}), []
+    if effects.get("start_heal"):
+        parts.append(f"전투 시작 시 HP +{effects['start_heal']}")
+    if effects.get("victory_mp"):
+        parts.append(f"승리 시 MP +{effects['victory_mp']}")
+    if effects.get("immune"):
+        parts.append(f"{STATUS_NAMES[effects['immune']]} 면역")
+    if effects.get("gold"):
+        parts.append(f"얻는 골드 +{round(effects['gold'] * 100)}%")
+    return " · ".join(parts)
+
+
+def meal_text(recipe):
+    return " · ".join(part for part in (bonus_text(recipe["bonus"]), effect_text(recipe)) if part)
+
+
+def needs(recipe):
+    """(bag attribute, item id, count, name) for everything a recipe takes."""
+    from gameplay.fishing import FISH
+    from gameplay.ingredients import INGREDIENTS
+
+    rows = [("fish_bag", fish, count, FISH[fish]["name"]) for fish, count in recipe["fish"].items()]
+    rows += [("ingredients", item, count, INGREDIENTS[item]["name"])
+             for item, count in recipe.get("ingredients", {}).items()]
+    return rows
+
+
+def can_cook(field, recipe_id):
+    """(True, "") when the hero has the fish, ingredients and fee, else (False, Rosa's reason)."""
     recipe = RECIPES[recipe_id]
-    missing = [f"{FISH[fish]['name']} {count - field.fish_bag.get(fish, 0)}마리"
-               for fish, count in recipe["fish"].items() if field.fish_bag.get(fish, 0) < count]
+    missing = [f"{name} {count - getattr(field, bag).get(item, 0)}개"
+               for bag, item, count, name in needs(recipe) if getattr(field, bag).get(item, 0) < count]
     if missing:
-        return False, "생선이 모자라요: " + ", ".join(missing)
+        return False, "재료가 모자라요: " + ", ".join(missing)
     if field.gold < recipe["fee"]:
         return False, f"재료값이 {recipe['fee'] - field.gold}G 모자라요."
     return True, ""
@@ -58,16 +113,22 @@ def cook(field, recipe_id):
     if not ok:
         return False, reason
     recipe = RECIPES[recipe_id]
-    for fish, count in recipe["fish"].items():
-        field.fish_bag[fish] -= count
-        if not field.fish_bag[fish]:
-            del field.fish_bag[fish]
+    for bag_name, item, count, _ in needs(recipe):
+        bag = getattr(field, bag_name)
+        bag[item] -= count
+        if not bag[item]:
+            del bag[item]
     field.gold -= recipe["fee"]
     field.meal = {"id": recipe_id, "battles": recipe["battles"]}
     field.recipes_cooked.add(recipe_id)
-    return True, f"{recipe['name']} 완성! 전투 {recipe['battles']}번 동안 {bonus_text(recipe['bonus'])}"
+    return True, f"{recipe['name']} 완성! 전투 {recipe['battles']}번 동안 {meal_text(recipe)}"
 
 
 def meal_bonus(field, stat):
     meal = getattr(field, "meal", None)
     return RECIPES[meal["id"]]["bonus"].get(stat, 0) if meal else 0
+
+
+def meal_effect(field, effect, default=0):
+    meal = getattr(field, "meal", None)
+    return RECIPES[meal["id"]].get("effects", {}).get(effect, default) if meal else default

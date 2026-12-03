@@ -67,7 +67,7 @@ class LayoutTests(unittest.TestCase):
                                owned_accessories=["mana_ring"], quest_items=["knights_crest"])
         rows = status.bag_rows()
         headers = [row["label"] for row in rows if row["kind"] == "header"]
-        self.assertEqual(headers, ["소모품", "무기", "방어구", "장신구", "중요 물품"])
+        self.assertEqual(headers, ["소모품", "요리 재료", "무기", "방어구", "장신구", "중요 물품"])
         ids = {(row["kind"], row.get("id")) for row in rows}
         for expected in (("consumable", "small_potion"), ("consumable", "mana_potion"), ("weapon", "wind_dagger"),
                          ("armor", "traveler_clothes"), ("accessory", "mana_ring"), ("key", "knights_crest")):

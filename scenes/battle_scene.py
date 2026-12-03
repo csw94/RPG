@@ -40,7 +40,7 @@ class BattleScene(BaseScene):
         self.shake = {"hero": 0.0, "enemy": 0.0}
         self.lunge = {"hero": 0.0, "enemy": 0.0}
         self.shown_enemy_hp = self.engine.enemy_hp
-        self.lines = [f"{self.enemy['name']}이(가) 나타났다!"]
+        self.lines = [f"{self.enemy['name']}이(가) 나타났다!", *self.engine.opening]
         self.done_timer = 0.0
         self.clock = 0.0              # drives the enemy's idle animation
         self.flash = 0.0              # full-screen flash when the final boss awakens

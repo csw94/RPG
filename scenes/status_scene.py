@@ -21,7 +21,7 @@ PAGES = (("record", "기록"), ("map", "지도"), ("bestiary", "도감"), ("fish
 ITEM_DESCS = {"broken_old_sword": "서쪽 폐광에서 찾은 가렌의 옛 검. 가렌에게 돌려주자.",
               "knights_crest": "가렌이 물려준 기사단 휘장. 엔딩에서 빛을 발한다."}
 BAG_ROWS_VISIBLE = 16
-SECTIONS = (("consumable", "소모품"), ("weapon", "무기"), ("armor", "방어구"), ("accessory", "장신구"),
+SECTIONS = (("consumable", "소모품"), ("food", "요리 재료"), ("weapon", "무기"), ("armor", "방어구"), ("accessory", "장신구"),
             ("key", "중요 물품"))
 ELEMENT_NAMES = {"light": "빛", "wind": "바람", "earth": "대지", "fire": "불", "dark": "어둠"}
 HERO_MARK = (255, 200, 40)
@@ -142,11 +142,22 @@ class StatusScene(BaseScene):
                           for item_id in f.owned_accessories if item_id in ACCESSORIES],
             "key": [{"kind": "key", "id": item_id, "label": ITEM_NAMES.get(item_id, item_id)}
                     for item_id in sorted(f.quest_items)],
+            "food": self._food_rows(),
         }
         rows = []
         for kind, title in SECTIONS:
             rows.append({"kind": "header", "label": title})
             rows.extend(groups[kind] or [{"kind": "empty", "label": "  (없음)"}])
+        return rows
+
+    def _food_rows(self):
+        from gameplay.fishing import FISH
+        from gameplay.ingredients import INGREDIENTS
+        f = self.field
+        rows = [{"kind": "food", "id": fish, "source": "fish", "label": f"{FISH[fish]['name']} ×{count}"}
+                for fish, count in getattr(f, "fish_bag", {}).items()]
+        rows += [{"kind": "food", "id": item, "source": "ingredient", "label": f"{INGREDIENTS[item]['name']} ×{count}"}
+                 for item, count in getattr(f, "ingredients", {}).items()]
         return rows
 
     def visible_range(self):
@@ -176,6 +187,9 @@ class StatusScene(BaseScene):
             if not used:
                 self.sfx("cursor")
             self._clamp_bag()
+        elif row["kind"] == "food":
+            self.bag_message = "요리 재료입니다. 여관 로사에게 가져가면 요리해 주고, 로건은 사 줍니다."
+            self.sfx("cursor")
         elif row["kind"] in ("weapon", "armor"):
             if row.get("equipped"):
                 self.bag_message = "이미 장착 중입니다."
@@ -221,6 +235,11 @@ class StatusScene(BaseScene):
                 + (f", MP +{info['mp']}" if info.get("mp") else "")
             lines = [info.get("desc", ""), stats + (f" (강화 +{level})" if level else "")]
             return info["name"], lines, "장착 중" if row.get("equipped") else "Enter: 장착"
+        if kind == "food":
+            from gameplay.fishing import FISH
+            from gameplay.ingredients import INGREDIENTS
+            info = FISH[item_id] if row["source"] == "fish" else INGREDIENTS[item_id]
+            return info["name"], [info["desc"], f"로건에게 팔면 {info['price']}G"], "여관 로사의 요리 재료"
         if kind == "accessory":
             info = ACCESSORIES[item_id]
             return info["name"], [info["desc"]], "장착 중 · Enter: 빼기" if row.get("equipped") else "Enter: 장착"
@@ -488,10 +507,11 @@ class StatusScene(BaseScene):
             self._ink(surface, f"회피 {f.evasion}%", (card.x + 12, y), 13, soft=True)
             y += 20
         if getattr(f, "meal", None):
-            from gameplay.cooking import RECIPES, bonus_text
+            from gameplay.cooking import RECIPES, meal_text
             recipe = RECIPES[f.meal["id"]]
             self._ink(surface, f"식사: {recipe['name']} (전투 {f.meal['battles']}번 남음)", (card.x + 12, y), 12)
-            self._ink(surface, bonus_text(recipe["bonus"]), (card.x + 12, y + 16), 12, soft=True)
+            for index, chunk in enumerate(self._wrap(meal_text(recipe), 12, card.width - 24)[:2]):
+                self._ink(surface, chunk, (card.x + 12, y + 16 + index * 15), 12, soft=True)
 
         # Right top: gear and items.
         gear = ui.frame(surface, pygame.Rect(286, 72, 474, 124), "parchment")

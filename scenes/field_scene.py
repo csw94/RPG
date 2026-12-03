@@ -78,6 +78,10 @@ class FieldScene(BaseScene):
                          if key in FISH and int(value) > 0}
         self.fish_log = {key: int(value) for key, value in (state.get("fish_log") or {}).items()
                          if key in FISH and int(value) > 0}
+        # Ingredients dropped by enemies, kept for Rosa's kitchen (or Logan).
+        from gameplay.ingredients import BAG_CAP, INGREDIENTS
+        self.ingredients = {key: min(BAG_CAP, int(value)) for key, value in (state.get("ingredients") or {}).items()
+                            if key in INGREDIENTS and int(value) > 0}
         # Cooking: the meal now in effect (recipe id, battles left) and every dish ever cooked.
         from gameplay.cooking import RECIPES
         meal = state.get("meal") or {}
@@ -369,6 +373,7 @@ class FieldScene(BaseScene):
                 "items": dict(self.items), "upgrades": dict(self.upgrades),
                 "books_read": sorted(self.books_read),
                 "fish_bag": dict(self.fish_bag), "fish_log": dict(self.fish_log),
+                "ingredients": dict(self.ingredients),
                 "meal": dict(self.meal) if self.meal else None, "recipes_cooked": sorted(self.recipes_cooked),
                 "hp": self.hp, "max_hp": self.max_hp,
                 "mp": self.mp, "max_mp": self.max_mp, "level": self.level, "xp": self.xp,
@@ -568,7 +573,9 @@ class FieldScene(BaseScene):
 
     @property
     def immunities(self):
-        return {info["immune"] for info in (self.armor_info, self.accessory_info) if info.get("immune")}
+        from gameplay.cooking import meal_effect
+        immune = {info["immune"] for info in (self.armor_info, self.accessory_info) if info.get("immune")}
+        return immune | ({meal_effect(self, "immune")} if meal_effect(self, "immune") else set())
 
     def equip(self, kind, item_id):
         """Wear an owned item; armor HP/MP bonuses move max HP/MP with it."""
@@ -791,12 +798,18 @@ class FieldScene(BaseScene):
                         "skills": [s["name"] for s in skills_for_level(self.level) if s["id"] not in known]})
         return ups
 
-    def resolve_battle_victory(self, enemy_id):
+    def resolve_battle_victory(self, enemy_id, rng=None):
+        from gameplay.cooking import meal_effect
         from gameplay.enemies import ENEMIES
+        from gameplay.ingredients import BAG_CAP, INGREDIENTS, roll_drop
 
         enemy = ENEMIES[enemy_id]
-        gold = round(enemy["gold"] * difficulty_of(self)["gold"])
+        gold = round(enemy["gold"] * difficulty_of(self)["gold"] * (1 + meal_effect(self, "gold", 0.0)))
         self.gold += gold
+        drop = roll_drop(enemy_id, rng or random)
+        if drop:
+            self.ingredients[drop] = min(BAG_CAP, self.ingredients.get(drop, 0) + 1)
+        found = f", {INGREDIENTS[drop]['name']}" if drop else ""
         if enemy["potion_drop"] and self.potions < 10:
             self.potions = min(10, self.potions + enemy["potion_drop"])
         if enemy_id in SHRINES:
@@ -816,7 +829,8 @@ class FieldScene(BaseScene):
             self.game.save_game()
             return "\uc5d4\ub529 \ud574\uae08 \u00b7 \uc655\uad6d \uae30\uc0ac \uc784\uba85"
         self.game.save_game()
-        return f"\ubcf4\uc0c1: \uae08\ud654 {gold}G" + (f", \ud68c\ubcf5\uc57d +{enemy['potion_drop']}" if enemy["potion_drop"] else "")
+        return (f"\ubcf4\uc0c1: \uae08\ud654 {gold}G" + (f", \ud68c\ubcf5\uc57d +{enemy['potion_drop']}" if enemy["potion_drop"] else "")
+                + found)
 
 
     def _blocked(self, x, y):
