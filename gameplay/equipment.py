@@ -61,6 +61,9 @@ ACCESSORIES = {
                     "desc": "공격력 +3 · 회피 +6% · 승리 시 MP +2"},
     "abyss_crown": {"name": "심연의 왕관", "price": 0, "attack": 8, "evasion": 8, "victory_mp": 3,
                     "desc": "공격력 +8 · 회피 +8% · 승리 시 MP +3"},
+    # fishing_zone: multiplies the width of the fishing minigame's green zone.
+    "master_float": {"name": "명인의 찌", "price": 0, "fishing_zone": 1.4,
+                     "desc": "낚시 초록 칸이 40% 넓어짐 · 낚시꾼 브람의 보물"},
 }
 
 # Gear kept only so very old saves still load; not part of the collection.

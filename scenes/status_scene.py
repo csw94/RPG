@@ -571,11 +571,11 @@ class StatusScene(BaseScene):
             self._ink(surface, name, (x + 20, quests.y + 31), 13, soft=not done)
         self._ink(surface, "마을 사람들의 부탁", (quests.x + 12, quests.y + 54), 15)
         for index, (name, text) in enumerate(self.quest_rows()):
-            col, row = divmod(index, 4)
-            x, y = quests.x + 10 + col * 153, quests.y + 76 + row * 17
-            self._ink(surface, name, (x, y), 12)
+            col, row = divmod(index, 5)  # 3 columns x 5 rows fit 15 requests
+            x, y = quests.x + 10 + col * 153, quests.y + 74 + row * 15
+            self._ink(surface, name, (x, y), 11)
             short = text.replace("진행 중 ", "").replace(" · 보고하기", " 보고")
-            self._ink(surface, short, (x + 146, y), 12, right=True, soft=text == "미수락")
+            self._ink(surface, short, (x + 146, y), 11, right=True, soft=text == "미수락")
 
 
     def _ink(self, surface, value, pos, size, right=False, soft=False):

@@ -120,7 +120,7 @@ class RequestTests(unittest.TestCase):
     def test_four_new_requests_in_the_table(self):
         for quest_id in ("sq_inn_stew", "sq_smith_ore", "sq_library", "sq_tomi"):
             self.assertIn(quest_id, QUESTS)
-        self.assertEqual(len(QUESTS), 11)
+        self.assertEqual(len(QUESTS), 14)
 
     def test_kill_requests_from_rosa_bron_and_tomi(self):
         cases = (("sq_smith_ore", "smithy", "scorpion", {}),
@@ -158,7 +158,7 @@ class RequestTests(unittest.TestCase):
         pygame.display.set_mode((1, 1))
         game, scene = village()
         status = StatusScene(game)
-        self.assertEqual(len(status.quest_rows()), 11)
+        self.assertEqual(len(status.quest_rows()), 14)
         status.draw(pygame.Surface((800, 600)))
         status.page = "achievements"
         status.draw(pygame.Surface((800, 600)))

@@ -21,7 +21,7 @@ class FakeGame:
 
 class QuestTableTests(unittest.TestCase):
     def test_every_request_is_fully_described(self):
-        self.assertEqual(len(QUESTS), 11)
+        self.assertEqual(len(QUESTS), 14)
         for quest_id, quest in QUESTS.items():
             self.assertTrue(quest_id.startswith("sq_"))
             self.assertTrue(quest["name"], quest_id)
@@ -54,6 +54,8 @@ class QuestTableTests(unittest.TestCase):
             state.update(status="IN_PROGRESS", progress=quest["target"])
             if quest.get("requires_item"):
                 field.quest_items.add(quest["requires_item"])
+            if quest.get("fish"):  # hand-in requests take the fish from the bag
+                field.fish_bag[quest["fish"]] = quest["target"]
             before = (field.gold, field.potions, field.high_potions, field.atk, field.defense)
             self.assertTrue(field._complete_sidequest(quest_id), quest_id)
             reward = quest["reward"]

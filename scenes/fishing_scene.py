@@ -40,7 +40,8 @@ class FishingScene(BaseScene):
         return self.field.world == "field_north"
 
     def cast(self):
-        self.round = FishingRound(pick_fish(self.field.world, self.rng), self.rng)
+        self.round = FishingRound(pick_fish(self.field.world, self.rng), self.rng,
+                                  zone_scale=self.field.accessory_info.get("fishing_zone", 1.0))
         self.settled = False
         self.message = "찌를 던졌습니다... 찌가 움직이면 바로 스페이스!"
 

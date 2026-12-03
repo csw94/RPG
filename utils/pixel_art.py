@@ -1056,6 +1056,21 @@ def _npc_apothecary():
     return _outline(s)
 
 
+def _npc_angler():
+    """Old Bram the angler: straw hat, white beard, waders and a rod over the shoulder."""
+    s = _canvas((16, 24))
+    _person_head(s, (226, 222, 214), (246, 244, 238))
+    _person_body(s, (84, 122, 96), (112, 154, 120), (92, 76, 58))
+    _rect(s, (214, 184, 112), 1, 2, 14, 2)     # wide straw brim
+    _rect(s, (236, 208, 140), 4, 0, 8, 2)      # crown of the hat
+    _rect(s, (150, 96, 60), 4, 2, 8, 1)        # hat band
+    _rect(s, (240, 238, 232), 5, 10, 6, 3)     # white beard
+    _rect(s, (220, 216, 208), 6, 13, 4, 1)
+    _rect(s, (120, 84, 50), 14, 1, 1, 18)      # rod
+    _rect(s, (236, 236, 236), 15, 1, 1, 6)     # line
+    return _outline(s)
+
+
 def _npc_child():
     """Tomi, a village kid: messy hair, short and cheerful, with a wooden sword."""
     s = _canvas((16, 24))
@@ -1730,6 +1745,7 @@ def sprite(name, size=(32, 32)):
             "librarian": _npc_librarian,
             "apothecary": _npc_apothecary,
             "child": _npc_child,
+            "angler": _npc_angler,
             "ice_slime": lambda: _frosted(_slime_v2()),
             "frost_wisp": _frost_wisp,
             "frost_lizard": lambda: _frosted(_lizardman(), eyes=(90, 210, 255)),

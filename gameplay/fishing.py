@@ -81,14 +81,14 @@ def spot_ahead(field):
 class FishingRound:
     """One cast. States: wait → bite → reel → caught / escaped."""
 
-    def __init__(self, fish, rng=random):
+    def __init__(self, fish, rng=random, zone_scale=1.0):
         info = FISH[fish]
         self.fish = fish
         self.state = "wait"
         self.reason = ""
         self.clock = 0.0
         self.wait = rng.uniform(*WAIT_RANGE)
-        self.zone = info["zone"]
+        self.zone = min(0.5, info["zone"] * zone_scale)  # e.g. the master's float widens it
         self.speed = info["speed"]
         self.zone_center = rng.uniform(self.zone / 2, 1 - self.zone / 2)
         self.needle = 0.0

@@ -700,8 +700,14 @@ class FieldScene(BaseScene):
         """Requests that count something the save already tracks (e.g. the bestiary)."""
         for quest_id, info in QUESTS.items():
             quest = self.sub_quests[quest_id]
-            if info.get("count") == "bestiary" and quest["status"] == "IN_PROGRESS":
+            if quest["status"] != "IN_PROGRESS":
+                continue
+            if info.get("count") == "bestiary":
                 quest["progress"] = min(quest["target"], len(self.bestiary))
+            elif info.get("count") == "fish_species":
+                quest["progress"] = min(quest["target"], len(self.fish_log))
+            elif info.get("fish"):  # hand-in: counts what is in the bag right now
+                quest["progress"] = min(quest["target"], self.fish_bag.get(info["fish"], 0))
 
     def quest_due(self, quest_id):
         """True when the giver has something to say: an offer or a hand-in."""
@@ -733,6 +739,12 @@ class FieldScene(BaseScene):
             return False
         if info.get("requires_item") and info["requires_item"] not in self.quest_items:
             return False
+        if info.get("fish") and self.fish_bag.get(info["fish"], 0) < quest["target"]:
+            return False  # sold or cooked since the progress was counted
+        if info.get("fish"):  # hand the fish over
+            self.fish_bag[info["fish"]] -= quest["target"]
+            if not self.fish_bag[info["fish"]]:
+                del self.fish_bag[info["fish"]]
         reward = info["reward"]
         self.gold += reward.get("gold", 0)
         self.potions = min(10, self.potions + reward.get("potions", 0))

@@ -1,11 +1,25 @@
-# HANDOVER — Chronicles of Pixel (v0.29.0)
+# HANDOVER — Chronicles of Pixel (v0.30.0)
 
 ## 현재 상태
-- **최신 릴리즈:** v0.29.0 (태그 `v0.29.0`)
-  - 릴리즈: https://github.com/csw94/RPG/releases/tag/v0.29.0 , https://github.com/csw94/Star/releases/tag/v0.29.0 (같은 로컬 빌드 `ChroniclesOfPixel.exe`를 `gh`로 두 곳에 올림)
+- **최신 릴리즈:** v0.30.0 (태그 `v0.30.0`)
+  - 릴리즈: https://github.com/csw94/RPG/releases/tag/v0.30.0 , https://github.com/csw94/Star/releases/tag/v0.30.0 (같은 로컬 빌드 `ChroniclesOfPixel.exe`를 `gh`로 두 곳에 올림)
   - 소스 저장소 `csw94/RPG`는 아직 공개(비공개 전환 보류). 배포용 공개 저장소 `csw94/Star`에는 README와 EXE 릴리즈만 있음. 절차는 CLAUDE.md 참고
   - 로컬 EXE `dist\ChroniclesOfPixel.exe`도 같은 태그로 빌드함
-- 테스트 479개 모두 통과: `.venv\Scripts\python.exe -m unittest discover -s tests`
+- 테스트 487개 모두 통과: `.venv\Scripts\python.exe -m unittest discover -s tests`
+
+## 낚시꾼 브람의 연속 부탁 (v0.30.0)
+- 설계: 설계안 A(연못가 낚시꾼 NPC 연속 부탁, 사용자 선택)
+- NPC: `VillageScene.RESIDENTS["angler"]`, 위치 (8, 17) 연못 동쪽. 스프라이트 `angler`(`utils/pixel_art.py` `_npc_angler`: 밀짚모자, 흰 수염, 낚싯대)
+- 부탁(`gameplay/quests.py`, 순서는 `ANGLER_CHAIN`): `_interact_angler`가 끝나지 않은 첫 부탁을 줌. 셋 다 끝나면 잡담
+  - `sq_angler_crucian` 연못의 손님: 붕어 3마리 건네기 → 40G, 회복약 2
+  - `sq_angler_carp` 금빛 전설: 금빛 잉어 1마리 건네기 → 120G, 고급 회복약 1
+  - `sq_angler_master` 낚시 명인의 길: 물고기 6종 낚기 → 100G, 장신구 `master_float`
+- 새 진행 방식(`sync_quest_progress`)
+  - `"fish": id`: 지금 가방에 있는 수로 진행도를 셈(팔거나 요리하면 내려감). 완료 때 그만큼 가방에서 뺌. 완료 직전에 가방이 모자라면 거절
+  - `"count": "fish_species"`: `fish_log` 종류 수
+- 명인의 찌: 장신구 `fishing_zone: 1.4` → `FishingRound(zone_scale=...)`가 초록 칸을 넓힘(최대 0.5)
+- 기록 페이지 부탁 목록을 3열 × 5줄(15개까지)로 바꾸고 글자를 11로 줄임
+- 테스트: `test_angler_quests`. 부탁 개수 검사(11 → 14)와 보상 검사(물고기 건네기)를 기존 테스트에서 고침
 
 ## 시뮬레이터에 요리 반영 (v0.29.0 이후, 게임 코드 변경 없음)
 - `tools/balance_sim.py --cook`: 지역을 끝낼 때마다 갈 수 있는 낚시터에서 6번 낚시(`CASTS_PER_REGION`, 성공률 `catch_chance` = 초록 칸 너비 기준 30~95%), 전투 드롭은 실제 규칙대로, 보스 직전에 해금됐고 만들 수 있는 요리 중 `dish_score`가 가장 높은 것을 먹음(보스 상태이상 `BOSS_STATUS`를 막으면 가산). 팔지는 않음
@@ -348,6 +362,7 @@
   - 2회차는 너무 쉬웠음. 그래서 `CYCLE_STEP`을 적 HP +160%, 받는 피해 +60%로 올림. 이제 2회차 최종 보스 승률은 약 75%
 
 ## 릴리즈 기록
+- **v0.30.0:** 연못가 낚시꾼 브람의 연속 부탁 3개(붕어·금빛 잉어 건네기, 물고기 6종), 보상 장신구 명인의 찌(낚시 초록 칸 +40%)
 - **v0.29.0:** 레시피 해금 추가(필요한 생선·재료를 모두 한 번씩 얻으면 새 요리 공개, 잠긴 요리는 ???와 힌트 표시)
 - **v0.28.0:** 도감에 적이 떨어뜨리는 요리 재료 표시(처치한 적만 공개)
 - **v0.27.0:** 적이 요리 재료 8종을 떨어뜨림, 특수 효과 재료 요리 8종(전투 시작 회복·승리 MP·상태이상 면역·골드 증가), 부엌 탭, 가방 요리 재료 칸, 로건이 재료도 사 줌
@@ -443,7 +458,7 @@
 - 선택 과제
   - 이번 그래픽 개편을 직접 플레이로 확인: 주인공 색감, 집 크기와 위치, 토미 연출 속도(`gameplay/intro.py`의 `RUN_SPEED`, `LEAD_SPEED`)
   - 다른 NPC나 필드에도 `PLACES`/`house_art` 방식이나 `input_locked` 연출 연결점을 재사용할 수 있음
-  - 낚시 후속: 직접 플레이로 난이도(`FISH`의 `zone`/`speed`, `BITE_WINDOW`) 확인, 낚시 관련 부탁
+  - 낚시 후속: 직접 플레이로 난이도(`FISH`의 `zone`/`speed`, `BITE_WINDOW`) 확인
   - 요리 후속: 효과 수치와 드롭 확률(`DROP_CHANCE`) 체감 확인. 요리 효과 수치는 그대로 두기로 함(2026-12-03 사용자 결정)
   - `gameplay/equipment.py`에 `CONSUMABLES`가 같은 내용으로 두 번 정의돼 있음(동작에는 문제없음, 정리 대상)
   - 직접 플레이한 뒤의 피드백 반영: 소리 음량·곡 분위기(`SFX_VOLUME`, `MUSIC_VOLUME`, `MUSIC`), 난이도(`tools/balance_sim.py`로 다시 측정)

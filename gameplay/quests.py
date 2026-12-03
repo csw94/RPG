@@ -89,6 +89,31 @@ QUESTS = {
                  "제가 젊을 때 쓰던 현자의 안경이에요. 마력의 흐름이 잘 보인답니다. (상점에서 장착)"],
         "reward": {"accessory": "sage_glasses"},
     },
+    # Old Bram the angler by the village pond: one request after another (ANGLER_CHAIN).
+    # "fish": hand in that many of this fish from the bag; "count": "fish_species" counts the fishing log.
+    "sq_angler_crucian": {
+        "name": "연못의 손님", "target": 3, "kill": None, "fish": "crucian",
+        "offer": ["낚시꾼 브람: 허허, 젊은이도 낚시를 하나? 이 연못 붕어 맛이 그만이라네.",
+                  "붕어 3마리만 가져다주겠나? 오늘 저녁거리가 영 시원찮아서 말이야."],
+        "done": ["낚시꾼 브람: 오오, 통통한 놈들이로군! 솜씨가 제법이야.", "얼마 안 되지만 받아 두게. 회복약도 챙겨 가고."],
+        "reward": {"gold": 40, "potions": 2},
+    },
+    "sq_angler_carp": {
+        "name": "금빛 전설", "target": 1, "kill": None, "fish": "golden_carp",
+        "offer": ["낚시꾼 브람: 이 연못엔 분수 물을 먹고 자란 금빛 잉어가 산다네.",
+                  "평생 한 번 손에 쥐어 보는 게 소원이야. 낚으면 꼭 보여 주게!"],
+        "done": ["낚시꾼 브람: 이, 이 빛깔...! 살다 보니 이런 날이 오는군. 잘 보았네, 고맙네.",
+                 "자, 약속한 사례일세. 고급 회복약도 하나 얹어 주지."],
+        "reward": {"gold": 120, "high_potions": 1},
+    },
+    "sq_angler_master": {
+        "name": "낚시 명인의 길", "target": 6, "kill": None, "count": "fish_species",
+        "offer": ["낚시꾼 브람: 자네라면 내 뒤를 이을 만하군. 마지막 시험일세.",
+                  "서로 다른 물고기 6종을 낚아 보게. 숲 연못, 서리 고원 얼음호수도 잊지 말고!"],
+        "done": ["낚시꾼 브람: 여섯 종이라... 이제 자네가 명인일세!",
+                 "내 평생의 보물, 명인의 찌를 주지. 달면 입질이 훨씬 잘 보일 걸세. (가방에서 장착)"],
+        "reward": {"gold": 100, "accessory": "master_float"},
+    },
     "sq_tomi": {
         "name": "토미의 모험", "target": 3, "kill": "mushroom",
         "offer": ["꼬마 토미: 형아(누나)! 동쪽 숲에 독버섯 요정이 나와서 친구들이 못 놀러 가요.",
@@ -97,6 +122,9 @@ QUESTS = {
         "reward": {"gold": 50, "potions": 3},
     },
 }
+
+
+ANGLER_CHAIN = ("sq_angler_crucian", "sq_angler_carp", "sq_angler_master")
 
 
 def kill_quests():

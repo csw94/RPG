@@ -65,6 +65,9 @@ class VillageScene(FieldScene):
         "tomi": {"pos": (35, 24), "sprite": "child",
                  "lines": ["꼬마 토미: 나도 크면 수호 기사가 될 거예요! 이 나무 칼 보이죠?",
                            "도서관 할머니가 그러는데, 적마다 약한 속성이 있대요!"]},
+        "angler": {"pos": (8, 17), "sprite": "angler",
+                   "lines": ["낚시꾼 브람: 오늘은 물이 맑구먼. 찌가 흔들리면 망설이지 말고 낚아채게!",
+                             "명인의 찌를 단 자네라면 별빛 연어도 문제없을 걸세."]},
     }
     QUEST_HOUSE_DOOR = house_plot("herb_cottage")[1]
     KNIGHT_HOUSE_DOOR = house_plot("knight_quarters")[1]
@@ -198,6 +201,8 @@ class VillageScene(FieldScene):
                        + (residents[key]["pos"][1] - y) ** 2)
             if name == "tomi" and self.sub_quests["sq_tomi"]["status"] != "COMPLETED":
                 self._offer_sidequest("sq_tomi")
+            elif name == "angler":
+                self._interact_angler()
             else:
                 self.show_dialogue(self.RESIDENTS[name]["lines"])
         elif any(near(gate) for gate in self.FIELD_GATES.values()):
@@ -237,6 +242,15 @@ class VillageScene(FieldScene):
             pass
         else:
             self.message = "\uc8fc\ubcc0\uc5d0\ub294 \uc0c1\ud638\uc791\uc6a9\ud560 \ub300\uc0c1\uc774 \uc5c6\uc2b5\ub2c8\ub2e4."
+
+    def _interact_angler(self):
+        """Bram's requests come one after another; small talk once all three are done."""
+        from gameplay.quests import ANGLER_CHAIN
+        pending = next((q for q in ANGLER_CHAIN if self.sub_quests[q]["status"] != "COMPLETED"), None)
+        if pending:
+            self._offer_sidequest(pending)
+        else:
+            self.show_dialogue(self.RESIDENTS["angler"]["lines"])
 
     def _residents(self):
         """Residents at their usual spots; Tomi is away while the opening has him at the chief's."""
