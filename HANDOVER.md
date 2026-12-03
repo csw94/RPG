@@ -5,7 +5,18 @@
   - 릴리즈: https://github.com/csw94/RPG/releases/tag/v0.29.0 , https://github.com/csw94/Star/releases/tag/v0.29.0 (같은 로컬 빌드 `ChroniclesOfPixel.exe`를 `gh`로 두 곳에 올림)
   - 소스 저장소 `csw94/RPG`는 아직 공개(비공개 전환 보류). 배포용 공개 저장소 `csw94/Star`에는 README와 EXE 릴리즈만 있음. 절차는 CLAUDE.md 참고
   - 로컬 EXE `dist\ChroniclesOfPixel.exe`도 같은 태그로 빌드함
-- 테스트 471개 모두 통과: `.venv\Scripts\python.exe -m unittest discover -s tests`
+- 테스트 479개 모두 통과: `.venv\Scripts\python.exe -m unittest discover -s tests`
+
+## 시뮬레이터에 요리 반영 (v0.29.0 이후, 게임 코드 변경 없음)
+- `tools/balance_sim.py --cook`: 지역을 끝낼 때마다 갈 수 있는 낚시터에서 6번 낚시(`CASTS_PER_REGION`, 성공률 `catch_chance` = 초록 칸 너비 기준 30~95%), 전투 드롭은 실제 규칙대로, 보스 직전에 해금됐고 만들 수 있는 요리 중 `dish_score`가 가장 높은 것을 먹음(보스 상태이상 `BOSS_STATUS`를 막으면 가산). 팔지는 않음
+- 결과표에 `fed%`(요리를 먹고 싸운 비율)와 가장 많이 먹은 요리가 붙음. 한글이 깨지면 `PYTHONIOENCODING=utf-8`로 실행
+- 측정(200회, 2026-12-03)
+  - 지역당 5전투: 요리 없음 전 보스 100%, 사망 0.01 → 요리 있음 100%, 사망 0.00, 보스전 턴 1~2턴 단축
+  - 지역당 4전투: 요리 없음 대지 80% · 얼음 94% · 화염 90% · 흑기사 90%, 사망 0.47 → 요리 있음 96% · 99% · 98% · 99%, 사망 0.10
+  - 2회차(5전투): 둘 다 100%. 흑기사 턴 23.8 → 22.4
+  - 가장 많이 먹은 요리는 붕어 조림(초반에 쉽게 열리고 싸서). 보스 직전 평균 공격력 +3~4, 방어력 +1~2
+- 해석: 요리는 "4전투만 하고 넘어가는" 플레이어를 "5전투 수준"으로 끌어올림. 선택 콘텐츠의 보상으로 볼지, 효과를 낮출지는 사용자 결정 대기
+- 테스트: `test_balance_sim`(도구를 `importlib`로 불러와 낚시·요리 선택·플레이 흐름 검사)
 
 ## 레시피 해금 (v0.29.0)
 - 설계: 설계안 A(재료 발견 해금, 사용자 선택)
@@ -59,7 +70,7 @@
   - 로건은 이제 물고기를 자동으로 사지 않고 `ConfirmScene`으로 물어봄(아니오여도 상점은 열림). `ConfirmScene`에 `on_no` 추가
   - 업적 `chef`(요리 9종 모두). 업적이 18개라 `StatusScene.achievement_cells()`가 줄 높이를 줄여 닫기 버튼 위에 맞춤(v0.25.0에서 17개일 때 마지막 줄이 닫기 버튼과 겹쳤던 문제도 해결)
   - 기록 페이지: 공격력·방어력 내역에 장신구 방어력과 식사 보너스 표시, 현재 식사와 남은 전투 수 표시
-- 밸런스: `tools/balance_sim.py`에는 요리를 넣지 않음(선택 콘텐츠). 효과는 장신구 1개 수준(+3~+8)이고 전투 3~6번 한정
+- 밸런스: 효과는 장신구 1개 수준(+3~+8)이고 전투 3~6번 한정. 시뮬레이터 `--cook`으로 측정함(아래 "시뮬레이터에 요리 반영" 참고)
 - 테스트: `test_cooking`. `test_inn_apothecary`의 `talk_keeper`가 부엌 메뉴에서 Enter를 눌러 숙박으로 가도록 바뀜. `test_fishing`의 로건 판매 테스트를 확인창 방식으로 바꿈
 
 ## 낚시 (v0.25.0)
@@ -146,7 +157,7 @@
   - 전투에서 이기면 MP +2 회복(`combat.VICTORY_MP`). 그전에는 MP를 회복할 방법이 레벨업뿐이었음
   - 던전마다 적 구성이 다름(`SHRINE_DUNGEONS[...]["monsters"]`)
   - 보스 HP: 하피 160, 골렘 260, 리자드맨 300, 말포스 580. 필드 적 HP는 약 20% 올림. 일반 적 경험치는 약 25% 올림
-  - 시뮬레이터 실행: `.venv\Scripts\python.exe tools\balance_sim.py [지역당 전투 수] [반복 횟수]`
+  - 시뮬레이터 실행: `.venv\Scripts\python.exe tools\balance_sim.py [지역당 전투 수] [반복 횟수] [--basic] [--plus] [--cook]`
 
 ## 휴식·상태 화면·소리 (v0.11.0)
 - 침대 휴식: 마르타 오두막과 가렌 거처의 침대 옆에서 SPACE를 누르면 HP·MP가 모두 회복되고 저장됨(무료, `HouseInteriorScene._rest`)
@@ -433,7 +444,7 @@
   - 이번 그래픽 개편을 직접 플레이로 확인: 주인공 색감, 집 크기와 위치, 토미 연출 속도(`gameplay/intro.py`의 `RUN_SPEED`, `LEAD_SPEED`)
   - 다른 NPC나 필드에도 `PLACES`/`house_art` 방식이나 `input_locked` 연출 연결점을 재사용할 수 있음
   - 낚시 후속: 직접 플레이로 난이도(`FISH`의 `zone`/`speed`, `BITE_WINDOW`) 확인, 낚시 관련 부탁
-  - 요리 후속: 효과 수치와 드롭 확률(`DROP_CHANCE`) 체감 확인, 요리를 밸런스 시뮬레이터에 반영
+  - 요리 후속: 효과 수치와 드롭 확률(`DROP_CHANCE`) 체감 확인. 시뮬레이터 결과상 요리를 낮출지 여부는 사용자 결정 대기
   - `gameplay/equipment.py`에 `CONSUMABLES`가 같은 내용으로 두 번 정의돼 있음(동작에는 문제없음, 정리 대상)
   - 직접 플레이한 뒤의 피드백 반영: 소리 음량·곡 분위기(`SFX_VOLUME`, `MUSIC_VOLUME`, `MUSIC`), 난이도(`tools/balance_sim.py`로 다시 측정)
 
