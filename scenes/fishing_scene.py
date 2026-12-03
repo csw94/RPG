@@ -18,7 +18,7 @@ ACTION_KEYS = (pygame.K_SPACE, pygame.K_RETURN, pygame.K_z)
 BACK_KEYS = (pygame.K_ESCAPE, pygame.K_BACKSPACE)
 BAR = pygame.Rect(150, 452, 500, 26)
 CAST_TIME = 0.6     # seconds of the casting swing before the float lands and the round starts
-CATCH_HOLD = 1.85   # after a catch: the leap, the card, the fish into the bucket, then a new cast
+CATCH_HOLD = 2.3   # after a catch: the leap, the card, the fish into the bucket, then a new cast
 ESCAPE_HOLD = 0.9   # after a miss: ripples, then a new cast
 
 

@@ -17,7 +17,7 @@
 ## 템포 올리기 (미릴리즈, 사용자 피드백 "조금 더 스피디해도 될 것 같아")
 - 전투: `battle_scene.PACE=0.7`로 `EVENT_TIME` 전체 단축, HP 잔상 대기 0.3→0.2초·흐르는 속도 1.2→1.8, `battle_fx.DURATION` ×0.8
 - 요리 장면: `DROP_END, POOF_AT, REVEAL_AT, COOK_TIME` = 0.75, 1.1, 1.3, 2.6 (전 4.2초)
-- 낚시: `CAST_TIME` 0.8→0.6, `CATCH_HOLD` 2.45→1.85, `ESCAPE_HOLD` 1.4→0.9, `JUMP_TIME` 0.6→0.45, `CARD_END` 2.0→1.5, 입질 대기 `WAIT_RANGE` (1.2, 3.6)→(0.9, 2.6)
+- 낚시: `CAST_TIME` 0.8→0.6, `CATCH_HOLD` 2.45→2.3, `ESCAPE_HOLD` 1.4→0.9, `JUMP_TIME` 0.6→0.45, `CARD_END` 2.0→1.95(물고기 카드 1.5초, 사용자 요청), 입질 대기 `WAIT_RANGE` (1.2, 3.6)→(0.9, 2.6)
 - 이동 `WALK_SPEED` 4.6→5.4, 대화 글자 속도 `TEXT_SPEEDS` 보통 40→60(느림 24, 빠름 120)
 
 ## 물고기 도감 보상·트로피 (v0.38.0)
