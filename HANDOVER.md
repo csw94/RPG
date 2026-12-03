@@ -1,11 +1,16 @@
-# HANDOVER — Chronicles of Pixel (v0.27.0)
+# HANDOVER — Chronicles of Pixel (v0.28.0)
 
 ## 현재 상태
-- **최신 릴리즈:** v0.27.0 (태그 `v0.27.0`)
-  - 릴리즈: https://github.com/csw94/RPG/releases/tag/v0.27.0 , https://github.com/csw94/Star/releases/tag/v0.27.0 (같은 로컬 빌드 `ChroniclesOfPixel.exe`를 `gh`로 두 곳에 올림)
+- **최신 릴리즈:** v0.28.0 (태그 `v0.28.0`)
+  - 릴리즈: https://github.com/csw94/RPG/releases/tag/v0.28.0 , https://github.com/csw94/Star/releases/tag/v0.28.0 (같은 로컬 빌드 `ChroniclesOfPixel.exe`를 `gh`로 두 곳에 올림)
   - 소스 저장소 `csw94/RPG`는 아직 공개(비공개 전환 보류). 배포용 공개 저장소 `csw94/Star`에는 README와 EXE 릴리즈만 있음. 절차는 CLAUDE.md 참고
   - 로컬 EXE `dist\ChroniclesOfPixel.exe`도 같은 태그로 빌드함
-- 테스트 459개 모두 통과: `.venv\Scripts\python.exe -m unittest discover -s tests`
+- 테스트 460개 모두 통과: `.venv\Scripts\python.exe -m unittest discover -s tests`
+
+## 도감에 재료 표시 (v0.28.0)
+- `StatusScene.bestiary_rows()`에 `drop`(재료 id 또는 None), `drop_known`(한 번 이상 처치)을 추가
+- 도감 칸 셋째 줄 `_draw_drop`: 처치한 적은 재료 아이콘과 이름, 만나기만 한 적은 "재료 ???", 재료가 없는 적은 표시 없음
+- 칸 높이를 92 → 100으로 늘림(4줄 × 104 간격이라 닫기 버튼 위에 들어감)
 
 ## 적 재료와 재료 요리 (v0.27.0)
 - 설계: 설계안 B(새 효과 재료 요리) + 남는 재료는 로건에게 판매(사용자 선택)
@@ -317,6 +322,7 @@
   - 2회차는 너무 쉬웠음. 그래서 `CYCLE_STEP`을 적 HP +160%, 받는 피해 +60%로 올림. 이제 2회차 최종 보스 승률은 약 75%
 
 ## 릴리즈 기록
+- **v0.28.0:** 도감에 적이 떨어뜨리는 요리 재료 표시(처치한 적만 공개)
 - **v0.27.0:** 적이 요리 재료 8종을 떨어뜨림, 특수 효과 재료 요리 8종(전투 시작 회복·승리 MP·상태이상 면역·골드 증가), 부엌 탭, 가방 요리 재료 칸, 로건이 재료도 사 줌
 - **v0.26.0:** 요리 추가(여관 로사의 부엌, 생선 요리 9종, 다음 몇 번의 전투 동안 능력치 상승), 로건이 물고기를 팔기 전에 물어봄, 업적 화면 겹침 수정, 요리 업적 추가
 - **v0.25.0:** 낚시 추가(물고기 9종, 입질·바늘 멈추기 미니게임, 로건에게 판매), 상태 화면 낚시 페이지, 낚시 업적 2개
@@ -411,7 +417,7 @@
   - 이번 그래픽 개편을 직접 플레이로 확인: 주인공 색감, 집 크기와 위치, 토미 연출 속도(`gameplay/intro.py`의 `RUN_SPEED`, `LEAD_SPEED`)
   - 다른 NPC나 필드에도 `PLACES`/`house_art` 방식이나 `input_locked` 연출 연결점을 재사용할 수 있음
   - 낚시 후속: 직접 플레이로 난이도(`FISH`의 `zone`/`speed`, `BITE_WINDOW`) 확인, 낚시 관련 부탁
-  - 요리 후속: 효과 수치와 드롭 확률(`DROP_CHANCE`) 체감 확인, 요리를 밸런스 시뮬레이터에 반영, 도감에 떨어뜨리는 재료 표시, 레시피 해금(설계안 C)
+  - 요리 후속: 효과 수치와 드롭 확률(`DROP_CHANCE`) 체감 확인, 요리를 밸런스 시뮬레이터에 반영, 레시피 해금(설계안 C)
   - `gameplay/equipment.py`에 `CONSUMABLES`가 같은 내용으로 두 번 정의돼 있음(동작에는 문제없음, 정리 대상)
   - 직접 플레이한 뒤의 피드백 반영: 소리 음량·곡 분위기(`SFX_VOLUME`, `MUSIC_VOLUME`, `MUSIC`), 난이도(`tools/balance_sim.py`로 다시 측정)
 

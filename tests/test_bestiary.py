@@ -84,6 +84,18 @@ class PageTests(unittest.TestCase):
         status.handle_events([key(pygame.K_RIGHT), key(pygame.K_LEFT)])
         self.assertEqual(status.page, "achievements")
 
+    def test_rows_show_the_drop_once_the_enemy_is_beaten(self):
+        from gameplay.ingredients import DROPS
+        game, _ = hero(bestiary={"wolf": 1, "slime": 0})
+        status = StatusScene(game, page="bestiary")
+        rows = {r["id"]: r for r in status.bestiary_rows()}
+        self.assertEqual(rows["wolf"]["drop"], DROPS["wolf"][0])
+        self.assertTrue(rows["wolf"]["drop_known"])
+        self.assertEqual(rows["slime"]["drop"], DROPS["slime"][0])
+        self.assertFalse(rows["slime"]["drop_known"])  # met, never beaten
+        self.assertIsNone(rows["final_boss"]["drop"])
+        status.draw(pygame.Surface((800, 600)))
+
     def test_rows_cover_every_enemy_with_seen_and_defeats(self):
         game, field = hero(bestiary={"slime": 2, "shrine_wind": 0})
         rows = StatusScene(game).bestiary_rows()

@@ -318,14 +318,18 @@ class StatusScene(BaseScene):
 
     # --- bestiary page ----------------------------------------------------------------
     def bestiary_rows(self):
+        """Every enemy; its ingredient drop is named once it has been beaten at least once."""
+        from gameplay.ingredients import DROPS
         book = getattr(self.field, "bestiary", {})
         return [{"id": enemy_id, "seen": enemy_id in book, "defeats": book.get(enemy_id, 0),
+                 "drop": DROPS[enemy_id][0] if enemy_id in DROPS else None,
+                 "drop_known": enemy_id in DROPS and book.get(enemy_id, 0) > 0,
                  "boss": enemy["pattern"] in BOSS_PATTERNS, **{k: enemy[k] for k in ("name", "sprite", "weak")}}
                 for enemy_id, enemy in ENEMIES.items()]
 
     @staticmethod
     def bestiary_cells():
-        cols, width, height = 6, 118, 92
+        cols, width, height = 6, 118, 100
         return [pygame.Rect(46 + (i % cols) * (width + 2), 98 + (i // cols) * (height + 4), width, height)
                 for i in range(len(ENEMIES))]
 
@@ -359,6 +363,19 @@ class StatusScene(BaseScene):
                 weak = "·".join(ELEMENT_NAMES.get(e, e) for e in row["weak"]) or "없음"
                 detail = self.game.font(11).render(f"약점 {weak} · 처치 {row['defeats']}", True, ui.INK_SOFT)
                 surface.blit(detail, detail.get_rect(midtop=(body.centerx, body.y + 62)))
+                if row["drop"]:
+                    self._draw_drop(surface, body, row)
+
+    def _draw_drop(self, surface, body, row):
+        """Third line of a bestiary cell: the ingredient it drops (??? until it is beaten)."""
+        from gameplay.ingredients import INGREDIENTS
+        from utils.fish_art import draw_ingredient
+        name = INGREDIENTS[row["drop"]]["name"] if row["drop_known"] else "???"
+        label = self.game.font(11).render(f"재료 {name}", True, (120, 84, 40) if row["drop_known"] else ui.INK_SOFT)
+        rect = label.get_rect(midtop=(body.centerx + (8 if row["drop_known"] else 0), body.y + 77))
+        surface.blit(label, rect)
+        if row["drop_known"]:
+            draw_ingredient(surface, (rect.left - 10, rect.centery), row["drop"], 14)
 
     # --- fishing page ----------------------------------------------------------------
     def fishing_rows(self):
