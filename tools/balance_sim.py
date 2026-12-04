@@ -117,7 +117,7 @@ def shop(f):
 
 
 # --- fishing and cooking (--cook) -------------------------------------------------------
-CASTS_PER_REGION = 6
+CASTS_PER_REGION = 20  # about two minutes at the water per region (a cast takes ~6 s)
 BOSS_STATUS = {"shrine_fire": "burn", "shrine_ice": "stun"}  # statuses a boss inflicts
 
 
