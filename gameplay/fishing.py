@@ -73,9 +73,12 @@ def pick_fish(world, rng=random, night=False, rain=False):
     return rng.choices(pool, weights=weights)[0]
 
 
-def catch_chance(fish_id):
-    """How often a steady player lands a bite: near-certain for common fish, ~50% for the rarest."""
-    return min(0.95, max(0.3, 0.25 + FISH[fish_id]["zone"] * 2.2))
+def catch_chance(fish_id, zone_mult=1.0):
+    """How often a steady player lands a bite: near-certain for common fish, ~50% for the rarest.
+
+    ``zone_mult`` widens the green zone the way an accessory's ``fishing_zone`` does.
+    """
+    return min(0.95, max(0.3, 0.25 + FISH[fish_id]["zone"] * zone_mult * 2.2))
 
 
 def sale_value(bag):

@@ -62,12 +62,77 @@ class CookingTests(unittest.TestCase):
             self.assertGreater(sim.dish_score(recipe_id, "final_boss"), 0, recipe_id)
 
 
+class FarmTests(unittest.TestCase):
+    """--farm: Mira's garden for a couple of days a region, and the fish dex rewards."""
+
+    def test_two_days_of_gardening_brings_in_crops(self):
+        f = new_hero(gold=200)
+        sim.tend_garden(f, 2)
+        self.assertTrue(f.crop_log, "something was harvested")
+        self.assertEqual(f.crop_log.get("turnip"), 3, "watered every day: three stars")
+
+    def test_first_request_is_handed_in(self):
+        f = new_hero(gold=200)
+        sim.tend_garden(f, 2)
+        self.assertGreaterEqual(sim.garden_stage(f), 1)
+        self.assertEqual(f.potions, 2, "Mira's first reward: two potions")
+
+    def test_the_whole_chain_earns_the_green_thumb(self):
+        f = new_hero(gold=500)
+        sim.tend_garden(f, 12)
+        self.assertEqual(sim.garden_stage(f), 3)
+        self.assertIn("green_thumb", f.owned_accessories)
+
+    def test_keeps_seed_money_back(self):
+        f = new_hero(gold=sim.GARDEN_RESERVE)
+        sim.tend_garden(f, 1)
+        self.assertGreaterEqual(f.gold, sim.GARDEN_RESERVE - 5, "at most the first turnip seed")
+
+    def test_sells_crops_but_keeps_a_dish_worth_when_cooking(self):
+        f = new_hero(gold=0, crop_bag={"turnip": 7, "carrot": 1})
+        sim.sell_crops(f, keep_for_dishes=True)
+        self.assertEqual(f.crop_bag, {"turnip": 3, "carrot": 1})
+        self.assertEqual(f.gold, 4 * 4)
+        sim.sell_crops(f, keep_for_dishes=False)
+        self.assertEqual(f.crop_bag, {})
+
+    def test_a_full_dex_earns_and_equips_the_charm(self):
+        from gameplay.fishing import FISH
+        f = new_hero(gold=0, fish_log={fish: 1 for fish in FISH})
+        sim.claim_dex(f)
+        self.assertEqual(f.accessory, "dex_charm")
+        self.assertGreater(f.gold, 0)
+
+    def test_the_charm_widens_the_catch(self):
+        self.assertGreater(sim.catch_chance("star_salmon", zone_mult=1.2), sim.catch_chance("star_salmon"))
+
+    def test_night_casts_can_land_night_fish(self):
+        from gameplay.fishing import FISH
+        f = new_hero()
+        sim.go_fishing(f, ("village", "field", "field_east", "field_north"), 300, random.Random(2), night_share=0.5)
+        night_only = {fish for fish, info in FISH.items() if info.get("night")}
+        self.assertTrue(night_only & set(f.fish_log), "night fish caught")
+
+
 class PlaythroughTests(unittest.TestCase):
+    def test_a_farming_run_gardens_and_reports_accessories(self):
+        sim.FULL_KIT = True
+        report = {}
+        log, _ = sim.playthrough(4, random.Random(5), report, cook=True, farm=True)
+        hero = report["hero"]
+        self.assertTrue(hero.crop_log)
+        self.assertEqual(len(log[0]), 11, "rows carry the accessory worn")
+
+    def test_without_farm_the_garden_stays_empty(self):
+        report = {}
+        sim.playthrough(4, random.Random(5), report, cook=True)
+        self.assertFalse(report["hero"].crop_log)
+
     def test_a_cooking_run_eats_before_bosses(self):
         sim.FULL_KIT = True
         report = {}
         log, _ = sim.playthrough(4, random.Random(5), report, cook=True)
-        meals = [row[-1] for row in log]
+        meals = [row[9] for row in log]
         self.assertTrue(any(meals), log)
         hero = report["hero"]
         self.assertTrue(all(is_unlocked(hero, rid) for rid in hero.recipes_cooked))
@@ -75,7 +140,7 @@ class PlaythroughTests(unittest.TestCase):
     def test_without_cook_nobody_eats(self):
         report = {}
         log, _ = sim.playthrough(4, random.Random(5), report)
-        self.assertFalse(any(row[-1] for row in log))
+        self.assertFalse(any(row[9] for row in log))
 
 
 if __name__ == "__main__":
