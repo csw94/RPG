@@ -8,6 +8,7 @@ from pathlib import Path
 
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 
+from gameplay import garden
 from gameplay.cooking import RECIPES, is_unlocked
 
 SIM_PATH = Path(__file__).resolve().parents[1] / "tools" / "balance_sim.py"
@@ -92,7 +93,7 @@ class FarmTests(unittest.TestCase):
         f = new_hero(gold=0, crop_bag={"turnip": 7, "carrot": 1})
         sim.sell_crops(f, keep_for_dishes=True)
         self.assertEqual(f.crop_bag, {"turnip": 3, "carrot": 1})
-        self.assertEqual(f.gold, 4 * 4)
+        self.assertEqual(f.gold, 4 * garden.CROPS["turnip"]["price"])
         sim.sell_crops(f, keep_for_dishes=False)
         self.assertEqual(f.crop_bag, {})
 
