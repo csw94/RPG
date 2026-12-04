@@ -106,6 +106,24 @@ class ScalingTests(unittest.TestCase):
         engine = BattleEngine(self.hero(2), "goblin", rng=FixedRng())
         self.assertEqual(engine.enemy_max_hp, round(ENEMIES["goblin"]["hp"] * second["enemy_hp"]))
 
+    def test_bosses_have_their_own_cycle_scaling(self):
+        hero = self.hero(2)
+        normal = difficulty_of(hero)
+        shrine, final = difficulty_of(hero, "shrine_earth"), difficulty_of(hero, "final_boss")
+        # Shrine bosses grow tougher than field enemies, so the second cycle keeps some bite.
+        self.assertGreater(shrine["enemy_hp"], normal["enemy_hp"])
+        # The final boss gets less HP but hits harder: a shorter fight, still dangerous.
+        self.assertLess(final["enemy_hp"], normal["enemy_hp"])
+        self.assertGreater(final["damage"], normal["damage"])
+        self.assertEqual(final["gold"], normal["gold"])
+        engine = BattleEngine(hero, "final_boss", rng=FixedRng())
+        self.assertEqual(engine.enemy_max_hp, round(ENEMIES["final_boss"]["hp"] * final["enemy_hp"]))
+
+    def test_first_cycle_bosses_are_unchanged(self):
+        hero = self.hero(1)
+        for boss in ("shrine_wind", "final_boss"):
+            self.assertEqual(difficulty_of(hero, boss), difficulty_of(hero))
+
     def test_more_experience_in_later_cycles(self):
         gains = {}
         for cycle in (1, 2):

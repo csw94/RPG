@@ -11,10 +11,13 @@ DIFFICULTIES = {
 }
 
 
-def difficulty_of(field):
-    """Battle multipliers for the field: its difficulty combined with its new-game-plus cycle."""
+def difficulty_of(field, enemy_id=None):
+    """Battle multipliers for the field: its difficulty combined with its new-game-plus cycle.
+
+    Give ``enemy_id`` for a battle: some bosses scale with the cycle differently.
+    """
     from gameplay.new_game_plus import cycle_multipliers
 
     base = DIFFICULTIES.get(getattr(field, "difficulty", "normal"), DIFFICULTIES["normal"])
-    cycle = cycle_multipliers(getattr(field, "cycle", 1))
+    cycle = cycle_multipliers(getattr(field, "cycle", 1), enemy_id)
     return {**base, **{key: base[key] * cycle[key] for key in cycle}}

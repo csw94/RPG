@@ -8,13 +8,27 @@ CARRIED = ("level", "xp", "max_hp", "max_mp", "atk", "defense", "evasion_bonus",
            "layout_version")
 
 # Per extra cycle: enemy HP +160%, damage taken +60%, gold and experience +30%.
-# (Simulated: the carried-over hero still sweeps the shrines, the final boss ~75% wins.)
 CYCLE_STEP = {"enemy_hp": 1.6, "damage": 0.6, "gold": 0.3, "xp": 0.3}
 
 
-def cycle_multipliers(cycle):
+# Bosses replace the HP and damage steps above (per extra cycle). Shrine bosses grow more than
+# field enemies, so a carried-over hero still has to fight for them; the final boss gets less HP
+# but hits harder, for a shorter fight that stays dangerous.
+# (Simulated, 4 fights a region: cycle-2 shrine bosses 10-14 turns, 91-97% wins; the final boss
+# 15 turns, ~87% wins. Before: shrines 4-10 turns and always won, the final boss 25 turns.)
+BOSS_CYCLE_STEP = {
+    "shrine_wind": {"enemy_hp": 4.0, "damage": 1.6},
+    "shrine_earth": {"enemy_hp": 2.6, "damage": 1.4},
+    "shrine_ice": {"enemy_hp": 4.6, "damage": 1.5},
+    "shrine_fire": {"enemy_hp": 2.4, "damage": 1.2},
+    "final_boss": {"enemy_hp": 0.4, "damage": 1.2},
+}
+
+
+def cycle_multipliers(cycle, enemy_id=None):
     extra = max(0, int(cycle) - 1)
-    return {key: 1 + step * extra for key, step in CYCLE_STEP.items()}
+    steps = {**CYCLE_STEP, **BOSS_CYCLE_STEP.get(enemy_id, {})}
+    return {key: 1 + step * extra for key, step in steps.items()}
 
 
 def new_game_plus_state(state):

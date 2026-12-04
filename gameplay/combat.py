@@ -56,7 +56,7 @@ class BattleEngine:
         self.field = field
         self.rng = rng or random.Random()
         self.enemy = ENEMIES.get(enemy_id, ENEMIES["slime"])
-        self.difficulty = difficulty_of(field)
+        self.difficulty = difficulty_of(field, self.enemy["id"])
         book = getattr(field, "bestiary", None)
         if book is not None:
             book.setdefault(self.enemy["id"], 0)
