@@ -271,7 +271,7 @@ pyinstaller --onefile --windowed --add-data "assets;assets" --icon "assets/icon.
 반영됩니다. UI는 나무 프레임과 양피지로 꾸몄습니다. 스프라이트 코드는 `utils/pixel_art.py`,
 사운드 합성 코드는 `utils/audio.py`, 한글 폰트 라이선스는 `assets/fonts/OFL.txt`에 있습니다.
 
-GitHub Actions가 `main`에 올라온 커밋마다 테스트를 돌리고, 버전 태그를 올리면 테스트 → EXE 빌드 → 릴리즈(노트는 HANDOVER의 릴리즈 기록에서 가져옴) 순서로 진행합니다.
+GitHub Actions는 `main`에 올라온 커밋마다 테스트만 돌립니다. 릴리즈용 EXE는 로컬에서 위 명령으로 한 번 빌드하고, 같은 파일을 GitHub CLI(`gh release create`)로 소스 저장소와 배포 저장소 [csw94/Star](https://github.com/csw94/Star) 두 곳에 올립니다. 릴리즈 노트는 `tools/release_notes.py`가 `HANDOVER.md`의 릴리즈 기록에서 가져옵니다.
 
 전투 밸런스는 `tools/balance_sim.py`로 시뮬레이션해 조정합니다.
 
