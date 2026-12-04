@@ -8,8 +8,8 @@ drinks a mana potion in boss fights when skills run dry. --basic restores the ol
 gear-only shopping. --plus continues into a second cycle (new game plus) and reports it.
 --cook also fishes after each region (at the waters reached so far), keeps the ingredients
 enemies drop, and has Rosa cook the best known, affordable dish right before every boss.
---farm tends Mira's garden for FARM_DAYS days a region (water every day, hand in her requests,
-sell what no dish needs) and fishes too, a third of the casts at night, claiming the fish dex
+--farm tends Mira's garden for FARM_DAYS days a region (sell the ripe crops and shop first, sow
+with the gold left over, water every day, hand in her requests, sell what no dish needs) and fishes too, a third of the casts at night, claiming the fish dex
 rewards; the best accessory owned (the dex charm, Mira's glove) is worn.
 
 Each region: ~60% field fights, ~40% shrine-dungeon fights, then the shop, then the boss.
@@ -254,6 +254,10 @@ def claim_dex(f):
 
 
 def farm_region(f, cook):
+    """Pick and sell what has ripened, shop for supplies, then sow with the gold left over."""
+    _harvest_all(f)
+    sell_crops(f, keep_for_dishes=cook)
+    shop(f)
     tend_garden(f, FARM_DAYS)
     sell_crops(f, keep_for_dishes=cook)
     wear_best_accessory(f)

@@ -104,6 +104,12 @@ class FarmTests(unittest.TestCase):
         self.assertEqual(sim.garden_stage(f), 3)
         self.assertIn("green_thumb", f.owned_accessories)
 
+    def test_shops_for_supplies_before_buying_seeds(self):
+        sim.FULL_KIT = True
+        f = new_hero(gold=200, potions=0)
+        sim.farm_region(f, cook=False)
+        self.assertEqual(f.potions, 4, "potions first, seeds with what is left")
+
     def test_keeps_seed_money_back(self):
         f = new_hero(gold=sim.GARDEN_RESERVE)
         sim.tend_garden(f, 1)

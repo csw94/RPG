@@ -96,7 +96,7 @@ QUESTS = {
         "offer": ["낚시꾼 브람: 허허, 젊은이도 낚시를 하나? 이 연못 붕어 맛이 그만이라네.",
                   "붕어 3마리만 가져다주겠나? 오늘 저녁거리가 영 시원찮아서 말이야."],
         "done": ["낚시꾼 브람: 오오, 통통한 놈들이로군! 솜씨가 제법이야.", "얼마 안 되지만 받아 두게. 회복약도 챙겨 가고."],
-        "reward": {"gold": 40, "potions": 2},
+        "reward": {"gold": 20, "potions": 2},
     },
     "sq_angler_carp": {
         "name": "금빛 전설", "target": 1, "kill": None, "fish": "golden_carp",
@@ -122,7 +122,7 @@ QUESTS = {
                   "빈 칸에 씨앗을 심고 하루 한 번 물을 주면 돼요. 순무 3개만 길러다 주실래요?"],
         "done": ["약사 미라: 와, 정말 길러 오셨네요! 이걸로 해독 물약을 달일 수 있겠어요.",
                  "고마워요. 사례금이랑 회복약 받으세요."],
-        "reward": {"gold": 40, "potions": 2},
+        "reward": {"gold": 20, "potions": 2},
     },
     "sq_garden_carrot": {
         "name": "정성 가득 당근", "target": 1, "kill": None, "crop_show": "carrot", "stars": 3,
@@ -130,7 +130,7 @@ QUESTS = {
                   "별 세 개짜리 당근을 길러서 보여 주세요. 비 오는 날은 하늘이 대신 물을 줘요!"],
         "done": ["약사 미라: 빛깔 좀 봐! 이 정도면 시장에 내놔도 1등이에요.",
                  "약속한 사례예요. 고급 회복약도 하나 챙겨 가세요."],
-        "reward": {"gold": 100, "high_potions": 1},
+        "reward": {"gold": 50, "high_potions": 1},
     },
     "sq_garden_berry": {
         "name": "별빛 딸기", "target": 1, "kill": None, "crop_show": "star_berry", "stars": 3,
@@ -138,7 +138,7 @@ QUESTS = {
                   "별 세 개짜리 별딸기를 보면... 제 보물을 드릴게요."],
         "done": ["약사 미라: 씨앗마다 별이 반짝여요...! 당신은 진짜 텃밭 명인이에요.",
                  "할머니께 물려받은 초록 손 장갑이에요. 끼면 수확이 하나씩 늘어난답니다. (가방에서 장착)"],
-        "reward": {"gold": 120, "accessory": "green_thumb"},
+        "reward": {"gold": 60, "accessory": "green_thumb"},
     },
     "sq_tomi": {
         "name": "토미의 모험", "target": 3, "kill": "mushroom",
