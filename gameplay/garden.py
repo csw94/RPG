@@ -8,7 +8,7 @@ Ripe crops wait in the ground without water.
 import math
 
 CROPS = {
-    "turnip": {"name": "순무", "days": 1, "seed": 5, "price": 6,
+    "turnip": {"name": "순무", "days": 1, "seed": 5, "price": 4,
                "colors": ((236, 232, 240), (180, 120, 200), (90, 150, 70)),
                "desc": "하루면 자라는 하얀 순무. 아삭하고 달다."},
     "carrot": {"name": "당근", "days": 2, "seed": 10, "price": 14,
