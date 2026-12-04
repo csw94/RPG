@@ -52,7 +52,7 @@
 
 ## 밸런스 기준
 - 숫자는 `tools/balance_sim.py`로 시뮬레이션해서 정함
-  - 실행: `.venv\Scripts\python.exe toolsalance_sim.py [지역당 전투 수] [반복 횟수] [--basic] [--plus] [--cook] [--farm]`. 한글이 깨지면 `PYTHONIOENCODING=utf-8`
+  - 실행: `.venv\Scripts\python.exe tools\balance_sim.py [지역당 전투 수] [반복 횟수] [--basic] [--plus] [--cook] [--farm]`. 한글이 깨지면 `PYTHONIOENCODING=utf-8`
   - `--plus`는 2회차까지, `--cook`은 낚시·드롭 재료로 보스 직전 요리까지 시뮬
   - `--farm`(2026-12-04 추가): 지역마다 `FARM_DAYS`=2일 텃밭(매일 물, 미라 부탁 순서대로, 남은 칸은 하루 이익이 큰 작물, 씨앗값 `GARDEN_RESERVE`=30G는 남김), 요리에 쓸 몫만 남기고 판매, 가장 좋은 장신구 착용. 낚시도 하며 1/3은 밤 낚시, 도감 보상(`claim_dex`)을 받음. 결과표에 `charm%`(비늘 부적), `glove%`(초록 손 장갑) 착용 비율
 - 목표: 필드 전투 3~4턴, 보스전 10~15턴. 지역당 4번 싸우면 보스 승률 약 85%, 5번 이상이면 거의 100%
