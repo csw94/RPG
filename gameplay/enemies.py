@@ -51,7 +51,7 @@ ENEMIES = {enemy["id"]: enemy for enemy in (
     # Bosses
     _enemy("shrine_wind", "폭풍 하피", 160, 25, 6, 0, 60, "harpy", (144, 144), "gust",
            weak=("earth",), resist=("wind",)),
-    _enemy("shrine_earth", "바위 골렘", 260, 30, 12, 0, 90, "golem", (144, 144), "earthquake",
+    _enemy("shrine_earth", "바위 골렘", 230, 30, 12, 0, 90, "golem", (144, 144), "earthquake",
            weak=("wind",), resist=("earth",)),
     _enemy("shrine_fire", "화염 리자드맨", 360, 46, 13, 0, 120, "lizardman", (144, 144), "enrage",
            weak=("earth",), resist=("fire",)),

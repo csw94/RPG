@@ -18,7 +18,7 @@ CYCLE_STEP = {"enemy_hp": 1.6, "damage": 0.6, "gold": 0.3, "xp": 0.3}
 # 15 turns, ~87% wins. Before: shrines 4-10 turns and always won, the final boss 25 turns.)
 BOSS_CYCLE_STEP = {
     "shrine_wind": {"enemy_hp": 4.0, "damage": 1.6},
-    "shrine_earth": {"enemy_hp": 2.6, "damage": 1.4},
+    "shrine_earth": {"enemy_hp": 3.0, "damage": 1.4},
     "shrine_ice": {"enemy_hp": 4.6, "damage": 1.5},
     "shrine_fire": {"enemy_hp": 2.4, "damage": 1.2},
     "final_boss": {"enemy_hp": 0.4, "damage": 1.2},
