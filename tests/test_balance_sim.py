@@ -150,6 +150,14 @@ class PlaythroughTests(unittest.TestCase):
         self.assertTrue(hero.crop_log)
         self.assertEqual(len(log[0]), 11, "rows carry the accessory worn")
 
+    def test_plays_at_the_chosen_difficulty(self):
+        report = {}
+        sim.playthrough(4, random.Random(5), report, difficulty="hard")
+        self.assertEqual(report["hero"].difficulty, "hard")
+        report = {}
+        sim.playthrough(4, random.Random(5), report)
+        self.assertEqual(report["hero"].difficulty, "normal")
+
     def test_without_farm_the_garden_stays_empty(self):
         report = {}
         sim.playthrough(4, random.Random(5), report, cook=True)

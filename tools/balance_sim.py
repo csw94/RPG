@@ -1,7 +1,7 @@
 r"""Simulate full playthroughs with BattleEngine to measure battle balance.
 
 Usage (from the project root):
-    .venv\Scripts\python.exe tools\balance_sim.py [battles_per_region] [runs] [--basic] [--plus] [--cook] [--farm]
+    .venv\Scripts\python.exe tools\balance_sim.py [battles_per_region] [runs] [--basic] [--plus] [--cook] [--farm] [--easy | --hard]
 
 By default the player also spends spare gold at Bron's smithy and on mana potions, and
 drinks a mana potion in boss fights when skills run dry. --basic restores the older,
@@ -11,6 +11,7 @@ enemies drop, and has Rosa cook the best known, affordable dish right before eve
 --farm tends Mira's garden for FARM_DAYS days a region (sell the ripe crops and shop first, sow
 with the gold left over, water every day, hand in her requests, sell what no dish needs) and fishes too, a third of the casts at night, claiming the fish dex
 rewards; the best accessory owned (the dex charm, Mira's glove) is worn.
+--easy / --hard play at that difficulty (gameplay/difficulty.py); the default is normal.
 
 Each region: ~60% field fights, ~40% shrine-dungeon fights, then the shop, then the boss.
 A simple player AI drinks potions when low and casts the best affordable attack skill.
@@ -268,10 +269,10 @@ REGIONS = (("field_east", "shrine_wind"), ("field_west", "shrine_earth"), ("fiel
            ("field_south", "shrine_fire"))
 
 
-def playthrough(per_region, rng, report, field=None, cook=False, farm=False):
+def playthrough(per_region, rng, report, field=None, cook=False, farm=False, difficulty="normal"):
     """Log rows: (boss, level, atk, def, max hp, result, turns, field turns, hp before, meal eaten,
     accessory worn)."""
-    f = field or FieldScene(FakeGame(), {"world": "field_east", "x": 2, "y": 16})
+    f = field or FieldScene(FakeGame(), {"world": "field_east", "x": 2, "y": 16, "difficulty": difficulty})
     if field is None:
         f.gold = 0
     deaths = 0
@@ -342,6 +343,7 @@ def main():
     plus = "--plus" in sys.argv
     cooking = "--cook" in sys.argv
     farming = "--farm" in sys.argv
+    level = "hard" if "--hard" in sys.argv else "easy" if "--easy" in sys.argv else "normal"
     per = int(args[0]) if len(args) > 0 else 5
     runs = int(args[1]) if len(args) > 1 else 200
     rng = random.Random(7)
@@ -349,7 +351,7 @@ def main():
     deaths = []
     for _ in range(runs):
         report = {}
-        log, d = playthrough(per, rng, report, cook=cooking, farm=farming)
+        log, d = playthrough(per, rng, report, cook=cooking, farm=farming, difficulty=level)
         if plus:
             second = FieldScene(FakeGame(), new_game_plus_state(report["hero"].serialize()))
             log2, d2 = playthrough(per, rng, {}, field=second, cook=cooking, farm=farming)
@@ -360,6 +362,7 @@ def main():
             results.setdefault(row[0], []).append(row)
     kit = "full kit (smithy + mana potions)" if FULL_KIT else "basic kit"
     kit += " + cooking" if cooking else ""
+    kit += f", difficulty={level}" if level != "normal" else ""
     kit += f" + garden {FARM_DAYS} days/region & fish dex" if farming else ""
     print(f"battles per region={per}, runs={runs}, {kit}, avg deaths/run={statistics.mean(deaths):.2f}")
     print("boss          lvl  atk  def  maxhp  win%  turns  field-turns" + ("  fed%  top dish" if cooking else "")
