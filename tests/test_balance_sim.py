@@ -41,6 +41,26 @@ class FishingTests(unittest.TestCase):
         self.assertTrue(0 < sim.catch_chance("star_salmon") < 1)
 
 
+class ChoiceTests(unittest.TestCase):
+    def strong_hero_with(self, mp):
+        f = new_hero(level=12, atk=70, mp=mp, max_mp=55, hp=300, max_hp=300, weapon="star_sword",
+                     owned_weapons=["star_sword"])
+        f.add_item("mana_potion")
+        return f
+
+    def test_drinks_mana_when_only_weak_skills_are_affordable(self):
+        # Light bolt (3 MP) is affordable but no better than the sword; flame slash needs 6 MP.
+        sim.FULL_KIT = True
+        f = self.strong_hero_with(mp=5)
+        engine = sim.BattleEngine(f, "shrine_ice", rng=random.Random(1))
+        self.assertEqual(sim.choose(engine, f), ("item", "mana_potion"))
+
+    def test_casts_the_useful_skill_when_it_can(self):
+        f = self.strong_hero_with(mp=20)
+        engine = sim.BattleEngine(f, "shrine_ice", rng=random.Random(1))
+        self.assertEqual(sim.choose(engine, f)[0], "skill")
+
+
 class CookingTests(unittest.TestCase):
     def test_eats_the_best_dish_it_can_make(self):
         f = new_hero(gold=500, fish_bag={"crucian": 2, "catfish": 2})

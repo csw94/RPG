@@ -52,23 +52,30 @@ def choose(engine, f):
     boss = engine.is_boss
     if f.hp < f.max_hp * (0.4 if boss else 0.3) and (f.potions or f.high_potions):
         return ("item", None)
-    cheapest = min((s["mp"] for s in engine.available_skills() if s["kind"] == "attack"), default=99)
-    if FULL_KIT and boss and f.mp < cheapest and f.item_count("mana_potion") and f.hp > f.max_hp * 0.5:
+    sword = f.attack_power - engine.enemy["defense"]
+
+    def damage(s):
+        return (f.attack_power + s["power"] - engine.enemy["defense"]) * engine._element_mult(s["element"])[0]
+
+    # Skills that beat the sword clearly. Drink a mana potion in a boss fight when none of them is
+    # affordable: an affordable skill no better than the sword must not hold the potion back.
+    useful = [s for s in engine.available_skills() if s["kind"] == "attack" and damage(s) > sword * 1.15]
+    if (FULL_KIT and boss and useful and f.mp < min(s["mp"] for s in useful)
+            and f.item_count("mana_potion") and f.hp > f.max_hp * 0.5):
         return ("item", "mana_potion")
     heal = SKILLS["heal_light"]
     if f.hp < f.max_hp * 0.45 and heal["level"] <= f.level and f.mp >= heal["mp"]:
         return ("skill", "heal_light")
-    best, best_dmg = None, f.attack_power - engine.enemy["defense"]
-    for s in engine.available_skills():
-        if s["kind"] != "attack" or f.mp < s["mp"]:
+    best, best_dmg = None, sword
+    for s in useful:
+        if f.mp < s["mp"]:
             continue
         mult = engine._element_mult(s["element"])[0]
-        dmg = (f.attack_power + s["power"] - engine.enemy["defense"]) * mult
         # Save MP on easy fights unless it is a weakness hit.
         if not boss and mult <= 1 and engine.enemy_hp <= best_dmg * 1.2:
             continue
-        if dmg > best_dmg * 1.15:
-            best, best_dmg = s["id"], dmg
+        if damage(s) > best_dmg * 1.15:
+            best, best_dmg = s["id"], damage(s)
     return ("skill", best) if best else ("attack", None)
 
 
