@@ -18,7 +18,7 @@
 ## 남은 작업
 - **다음 대화에서 바로 이어 할 일**(2026-12-08 중단): 지역당 3전투 측정 결과(아래 "밸런스 기준"의 "지역당 3전투 측정") 후속. 사용자에게 A안을 추천했고, 선택은 아직 받지 않음
   - **A(추천): 요리 시뮬 점검.** 2회차 얼음 보스가 요리를 하면 19.7턴으로 안 할 때(18.4턴)보다 긺. `tools/balance_sim.py`에서 요리를 고르는 로직을 확인. 게임 코드는 바꾸지 않음
-    - 재현: `.venv\Scripts\python.exe toolsalance_sim.py 3 200 --plus --cook` (한글이 깨지면 `PYTHONIOENCODING=utf-8`)
+    - 재현: `.venv\Scripts\python.exe tools\balance_sim.py 3 200 --plus --cook` (한글이 깨지면 `PYTHONIOENCODING=utf-8`)
   - **B: 2회차 요리 효과 검토.** 2회차에서 텃밭(최종 보스 97%)이 요리(62%)보다 훨씬 강함. 게임 밸런스를 바꾸는 일이라 설계안 3가지를 먼저 제시하고 사용자가 고르게 할 것
 - **사용자 플레이 피드백 반영(⑤)**: 사용자가 직접 플레이한 소감을 기다리는 중. 소감이 없으면 측정 가능한 부분(밸런스 시뮬)만 손봄
   - 확인 후보: 소리 음량·곡 분위기(`SFX_VOLUME`, `MUSIC_VOLUME`, `MUSIC`), 낚시 난이도(`FISH`의 `zone`/`speed`, `BITE_WINDOW`), 요리 드롭 확률(`DROP_CHANCE`), 템포(v0.38.1 값), 그래픽(주인공 색감, 집 크기·위치, 토미 연출 속도 `gameplay/intro.py`의 `RUN_SPEED`, `LEAD_SPEED`)
