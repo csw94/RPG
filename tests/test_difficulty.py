@@ -74,7 +74,7 @@ class RuleTests(unittest.TestCase):
 
     def test_enemy_hp_scales(self):
         base = ENEMIES["goblin"]["hp"]
-        for level, expected in (("easy", 0.8), ("normal", 1.0), ("hard", 1.25)):
+        for level, expected in (("easy", 0.8), ("normal", 1.0), ("hard", 1.15)):
             engine = BattleEngine(hero(level), "goblin", rng=FixedRng())
             self.assertEqual(engine.enemy_max_hp, round(base * expected), level)
             self.assertEqual(engine.enemy_hp, engine.enemy_max_hp)
@@ -94,6 +94,17 @@ class RuleTests(unittest.TestCase):
         easy.resolve_battle_victory("goblin")
         hard.resolve_battle_victory("goblin")
         self.assertGreater(hard.gold, easy.gold)
+
+    def test_hard_gives_more_experience(self):
+        gained = {}
+        for level in ("normal", "hard"):
+            field = hero(level)
+            engine = BattleEngine(field, "goblin", rng=FixedRng())
+            engine.enemy_hp = 1
+            engine.act("attack")
+            gained[level] = field.xp
+        self.assertEqual(gained["hard"], round(ENEMIES["goblin"]["xp"] * 1.25))
+        self.assertGreater(gained["hard"], gained["normal"])
 
     def test_old_saves_play_on_normal_and_difficulty_is_saved(self):
         self.assertEqual(hero().difficulty, "normal")
